@@ -297,7 +297,7 @@ def main() -> int:
     OUT_CANDIDATES.write_text(render_candidates(data), encoding="utf-8")
     OUT_GRID.write_text(render_grid(data, rows, summ), encoding="utf-8")
     with OUT_CSV.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     print(f"已生成：{OUT_CANDIDATES.relative_to(ROOT)}")
