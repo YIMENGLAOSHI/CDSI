@@ -1,0 +1,12 @@
+# Python
+__pycache__/ *.py[cod] *.egg-info/ .eggs/ .pytest_cache/ .mypy_cache/
+.venv/ venv/ env/ .env/
+# IDE
+.vscode/ .idea/ *.swp *.swo
+# OS
+.DS_Store Thumbs.db
+# Data / outputs
+*.npz *.npy *.h5 *.hdf5 *.vtk *.vtu *.csv
+build/ dist/ *.log
+# Secrets (NEVER write GITHUB_TOKEN here)
+.env.local *.secret
