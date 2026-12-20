@@ -1,0 +1,668 @@
+{
+  "meta": {
+    "title": "TOE 仓库接口对接：可证伪命题集",
+    "version": "1.0",
+    "date": "2026-12-20",
+    "toe_repo": "YIMENGLAOSHI/TOE-SYLVA",
+    "toe_commit": "270b165bfc45adeebfb2626030fdf5793f7aae31",
+    "reader_doc": "docs/toe_repo_reading.md",
+    "note": "本文件是生成器的唯一输入源；docs/toe_bridge_candidates.md 与 docs/toe_bridge_grid.md 均由 scripts/toe_bridge_grid.py 生成，不手改。"
+  },
+  "interfaces": [
+    {
+      "code": "IF1",
+      "name": "约束计数与规范自由度"
+    },
+    {
+      "code": "IF2",
+      "name": "分层格点实空间重整化群与张量网络全息映射"
+    },
+    {
+      "code": "IF3",
+      "name": "d_u=2 与对数修正"
+    },
+    {
+      "code": "NONE",
+      "name": "治理与裁决规则（不指向单一接口）"
+    }
+  ],
+  "operators": [
+    {
+      "code": "ABS",
+      "name": "抽象"
+    },
+    {
+      "code": "DIMR",
+      "name": "降维"
+    },
+    {
+      "code": "DIMU",
+      "name": "升维"
+    },
+    {
+      "code": "REC",
+      "name": "递归"
+    },
+    {
+      "code": "CPL",
+      "name": "耦合"
+    },
+    {
+      "code": "DUAL",
+      "name": "对偶"
+    },
+    {
+      "code": "TOPO",
+      "name": "拓扑"
+    },
+    {
+      "code": "EMR",
+      "name": "涌现"
+    },
+    {
+      "code": "EVO",
+      "name": "进化"
+    },
+    {
+      "code": "FALS",
+      "name": "证伪"
+    }
+  ],
+  "observables": [
+    {
+      "code": "N0",
+      "name": "零模数 / 秩亏 dim ker K"
+    },
+    {
+      "code": "F_ACT",
+      "name": "活动边比例 f_act"
+    },
+    {
+      "code": "P_RIG",
+      "name": "刚性概率 P_rig(p)"
+    },
+    {
+      "code": "XI",
+      "name": "关联长度 ξ(p)"
+    },
+    {
+      "code": "NU",
+      "name": "临界指数 ν、β"
+    },
+    {
+      "code": "DF",
+      "name": "分形 / 盒维数 D_f"
+    },
+    {
+      "code": "G",
+      "name": "剪切模量 G(T)"
+    },
+    {
+      "code": "TAU",
+      "name": "弛豫时间 τ(T)"
+    }
+  ],
+  "admissibility": {
+    "IF1": {
+      "operators": [
+        "ABS",
+        "DIMR",
+        "CPL",
+        "TOPO",
+        "FALS"
+      ],
+      "observables": [
+        "N0",
+        "F_ACT",
+        "P_RIG",
+        "G"
+      ]
+    },
+    "IF2": {
+      "operators": [
+        "ABS",
+        "DIMR",
+        "DIMU",
+        "REC",
+        "CPL",
+        "DUAL",
+        "TOPO",
+        "EMR",
+        "FALS"
+      ],
+      "observables": [
+        "N0",
+        "P_RIG",
+        "XI",
+        "NU",
+        "DF"
+      ]
+    },
+    "IF3": {
+      "operators": [
+        "ABS",
+        "DIMR",
+        "CPL",
+        "EMR",
+        "FALS"
+      ],
+      "observables": [
+        "XI",
+        "NU",
+        "DF",
+        "G",
+        "TAU"
+      ]
+    },
+    "NONE": {
+      "operators": [],
+      "observables": []
+    }
+  },
+  "candidates": [
+    {
+      "id": "P01",
+      "title": "零模计数只能作约束预算的记账代理",
+      "interface": "IF1",
+      "grade": "C",
+      "object": "索网约束矩阵 K 的秩亏 N0 = dim ker K，及其按刚体模态 / 边界模 / 内部零模的分解。",
+      "statement": "在固定几何与边界条件下，N0 可以做可复算的约束预算记账；但任一零模都不能被称为规范自由度。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/47_variational_principles.md",
+          "line": "523-585",
+          "note": "Dirac–Bergmann 约束理论教材章节，给出第一类/第二类约束与规范自由度的标准定义。"
+        },
+        {
+          "path": "CDSI/docs/rg_literature.md",
+          "line": "13",
+          "note": "秩计数不是 RG；计数本身不产生机制。"
+        }
+      ],
+      "literature_delta": "不新增物理结论。相对 Ellenbroek–Mao 2011、Mao–Xu–Lubensky 2010 的方格软模结果，本条只规定“记账”与“规范”的边界，避免把亚广延零模误读为规范轨道。",
+      "criterion": "N0 的分解在周期/固定边界下可逐项核对；若差值可完全由边界模解释，则记账成立。",
+      "computation": "组装约束矩阵 K；SVD 或秩分解；按零模支撑分类（刚体、边界、内部）；跨边界条件对比。",
+      "if_refuted": "若 N0 无法唯一分解，或分解随算法任意变化，则“约束预算”记账失效，IF1 降为 D。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演同样把秩计数限定为线性代数记账，不赋予其 RG 或规范身份。"
+      },
+      "operators": [
+        "ABS",
+        "DIMR",
+        "FALS"
+      ],
+      "observables": [
+        "N0",
+        "F_ACT"
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "“零模 = 规范自由度”不成立",
+      "interface": "IF1",
+      "grade": "D",
+      "object": "索网零模与规范等价类的对应关系。",
+      "statement": "中心力索网没有第一类约束代数，也没有 Bianchi 恒等式；零模是几何/边界简并，不是规范等价类。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/47_variational_principles.md",
+          "line": "523-585",
+          "note": "规范自由度由第一类约束生成；第二类约束只用于 Dirac 括号。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/REPO_CONSENSUS_COHERENCE_2026.md",
+          "line": "25",
+          "note": "CNF/TOE 仍是研究纲领，不能把术语对应当本体对应。"
+        }
+      ],
+      "literature_delta": "与 Maxwell 格点 / 等静定理论一致；不引入新的文献结论，只否定一个常见误读。",
+      "criterion": "若能在索网约束中找到闭合的第一类约束代数及规范变换生成元，本否定被推翻。",
+      "computation": "写约束雅可比；检验 Poisson 括号闭合性；寻找规范生成元。",
+      "if_refuted": "若找到第一类约束代数，IF1 可升为 B，并需重做全部计数。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演明确拒绝把计数当机制，与本条同向。"
+      },
+      "operators": [
+        "ABS",
+        "FALS"
+      ],
+      "observables": [
+        "N0"
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "约束预算必须与力学响应联测",
+      "interface": "IF1",
+      "grade": "C",
+      "object": "N0、活动边比例 f_act 与剪切模量 G(T) 的联合关系。",
+      "statement": "仅凭 N0 不能判定刚性；必须同时报告 f_act 与 G(T)，否则“约束计数→力学”的链条断裂。",
+      "source": [
+        {
+          "path": "CDSI/docs/M2_PHYSICAL_RESERVOIR_REPORT.md",
+          "line": "1-10",
+          "note": "阴性结果：几何/计数指标没有转化为任务性能，说明代理量不等于机制。"
+        },
+        {
+          "path": "TOE-SYLVA/README.md",
+          "line": "63",
+          "note": "局部桥接不等于理论吞并。"
+        }
+      ],
+      "literature_delta": "与有限温纤维网络实空间 RG 的教训一致（机制改变则指数改变）；本条不引用其指数数值。",
+      "criterion": "固定拓扑下，若 N0 不变而 G 显著改变，则计数不足以决定力学。",
+      "computation": "预张力扫描；单边约束平衡求解；G(T) 与 f_act 同步统计。",
+      "if_refuted": "若 G 是 N0 的单值函数，计数可作充分代理，IF1 可升为 B。",
+      "comparison": {
+        "status": "部分重合",
+        "note": "独立推演强调活动边集合随状态变化，但未把 G 与 N0 的联合关系写成判据。"
+      },
+      "operators": [
+        "CPL",
+        "FALS"
+      ],
+      "observables": [
+        "N0",
+        "F_ACT",
+        "G"
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "分层格点 decimation 只在同族闭合时才算 RG",
+      "interface": "IF2",
+      "grade": "B",
+      "object": "分层/分形索网格点的粗粒化变换。",
+      "statement": "若块粗粒化后仍属于同一族（配位数、边界条件、单边约束不变），可定义实空间 RG；否则只是几何重采样。",
+      "source": [
+        {
+          "path": "CDSI/docs/rg_literature.md",
+          "line": "1-20",
+          "note": "A 档机制：分层/分形格点上的精确 RG 可搬方法，不可搬指数。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/109_renormalization_group_cnf.md",
+          "line": "23",
+          "note": "RG=层间信息压缩是 Postulate 级类比，无可执行 β 函数。"
+        }
+      ],
+      "literature_delta": "Stinchcombe–Thorpe、Barré 在分层格点上做精确 RG；本条只借“族闭合”判据，不借 β=0.0775 等指数。",
+      "criterion": "粗粒化后 z、边界条件与约束类型保持；变换可迭代且不动点可求。",
+      "computation": "定义块变换；检查族闭合；在小格点上迭代至不动点并测指数。",
+      "if_refuted": "若粗粒化破坏族闭合（如 z 改变），IF2 的 RG 半降为 C。",
+      "comparison": {
+        "status": "分歧",
+        "note": "独立推演把分层格点 RG 列为 A 档可搬；TOE 仓库没有任何可执行 RG，只有类比。分歧原因是 A 档依据来自外部文献而非 TOE 仓库。"
+      },
+      "operators": [
+        "DIMR",
+        "REC",
+        "CPL",
+        "FALS"
+      ],
+      "observables": [
+        "XI",
+        "NU",
+        "DF"
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "min-cut 界可借，但不构成全息映射",
+      "interface": "IF2",
+      "grade": "C",
+      "object": "张量网络态边界纠缠熵上界与索网“边界”的类比。",
+      "statement": "S(A) ≤ |∂cut A| log χ 是纯秩论证，可移植为任何张量网络态的界；但索网没有边界 CFT、没有 bulk 度规、没有 RT 面，不能据此声称全息映射。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/19_张量网络与全息纠缠_从MERA到时空涌现的信息几何.md",
+          "line": "37-67",
+          "note": "引理 2.1（min-cut 秩界）自证，纯秩论证。"
+        },
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/19_张量网络与全息纠缠_从MERA到时空涌现的信息几何.md",
+          "line": "42",
+          "note": "CNF 因果锥同构被明确标为猜想 6.1。"
+        }
+      ],
+      "literature_delta": "相对 Swingle/HaPPY 的原始主张，本条只保留可证的秩界，不引入“时空涌现”。",
+      "criterion": "若能在索网上定义边界自由度与 bulk 几何的对应，并复现 RT 型面积律，则升级。",
+      "computation": "构造索网的张量网络表示；计算 min-cut 与纠缠熵代理。",
+      "if_refuted": "若索网上不存在与 min-cut 对应的量，则连“可借”也取消，IF2 全息半降为 D。",
+      "comparison": {
+        "status": "重合",
+        "note": "TOE 19 把 CNF=MERA 降为猜想；独立推演也未把 MERA 当已成立机制。"
+      },
+      "operators": [
+        "ABS",
+        "TOPO"
+      ],
+      "observables": [
+        "XI"
+      ]
+    },
+    {
+      "id": "P06",
+      "title": "“CNF 层 = MERA 层 = 索网层级”不成立",
+      "interface": "IF2",
+      "grade": "D",
+      "object": "三层结构的同一性主张。",
+      "statement": "三者共享“分层”词汇，但对象、动力学与可观测量不同；TOE 19 自己把 CNF 因果锥同构标为猜想，且未给出索网对应。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/26_holographic_principle.md",
+          "line": "17",
+          "note": "CNF=层间伴随、MERA=连接律几何对应，属 AI 辅助生成的断言。"
+        },
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/19_张量网络与全息纠缠_从MERA到时空涌现的信息几何.md",
+          "line": "42",
+          "note": "同一断言被降级为猜想 6.1。"
+        },
+        {
+          "path": "TOE-SYLVA/README.md",
+          "line": "63",
+          "note": "共享 RG/张量网络不等于共享本体。"
+        }
+      ],
+      "literature_delta": "与“局部桥接不等于理论吞并”一致；不新增物理。",
+      "criterion": "若给出函子化映射，并同时验证因果锥、熵、算子推进三项，则升级。",
+      "computation": "定义三层对象与函子；检查交换图与三项守恒。",
+      "if_refuted": "若映射不存在，IF2 全息半为 D。",
+      "comparison": {
+        "status": "重合",
+        "note": "两边都拒绝把分层词汇当同一性证明。"
+      },
+      "operators": [
+        "ABS",
+        "DUAL",
+        "EMR"
+      ],
+      "observables": [
+        "DF"
+      ]
+    },
+    {
+      "id": "P07",
+      "title": "全息映射需要边界自由度，索网当前没有",
+      "interface": "IF2",
+      "grade": "C",
+      "object": "索网的边界自由度与 bulk 对应。",
+      "statement": "没有边界希尔伯特空间与边界哈密顿量，“全息”只能是几何类比；要谈映射，先把边界动力学写出来。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/19_张量网络与全息纠缠_从MERA到时空涌现的信息几何.md",
+          "line": "12",
+          "note": "L1–L3 字典需要 CFT、模哈密顿量与 QES，三者都未在索网定义。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/CNF_RESTRUCTURING_2026.md",
+          "line": "30",
+          "note": "描述格式必须补齐动力学、极限与观测检验。"
+        }
+      ],
+      "literature_delta": "与 AdS/CFT 的边界 CFT 定义对齐；不主张索网存在该结构。",
+      "criterion": "边界自由度数目与 bulk 体积/面积的标度关系可测。",
+      "computation": "定义边界节点集与边界态；测熵的标度。",
+      "if_refuted": "若边界自由度无法定义，IF2 全息半永久为 C/D。",
+      "comparison": {
+        "status": "无对照",
+        "note": "独立推演未给出边界自由度方案，无法逐条对照。"
+      },
+      "operators": [
+        "ABS",
+        "DIMU",
+        "DUAL"
+      ],
+      "observables": [
+        "XI"
+      ]
+    },
+    {
+      "id": "P08",
+      "title": "二维刚性转变的指数提取必须做 log ansatz 对照",
+      "interface": "IF3",
+      "grade": "B",
+      "object": "索网刚性渗流的 ν、β 提取。",
+      "statement": "二维是刚性转变的上临界维度，纯幂律拟合不足以证明指数；必须比较幂律与含 ln L 的两类 ansatz。",
+      "source": [
+        {
+          "path": "CDSI/docs/network_hole_theory.md",
+          "line": "596-598",
+          "note": "d_u=2 ⇒ 对数修正，纯幂律拟合不够。"
+        },
+        {
+          "path": "CDSI/docs/network_hole_theory.md",
+          "line": "545",
+          "note": "N5 对照要求幂律与 log ansatz 比较 S 值。"
+        },
+        {
+          "path": "arXiv:2407.14586",
+          "line": "标题（本轮经 arXiv API 核验）",
+          "note": "Universal scaling solution for a rigidity transition: RG flows near the upper critical dimension。"
+        }
+      ],
+      "literature_delta": "Thornton 等 2025 给出 d=2 对数修正；本条把它变成 CDSI 的拟合纪律，不把该文献的数值当索网结果。",
+      "criterion": "两种 ansatz 的拟合优度差可判定；log ansatz 显著更优。",
+      "computation": "多 L、多 p 扫描；秩/pebble game 判据；两类 ansatz 拟合比较。",
+      "if_refuted": "若 log ansatz 无改善，则 d_u=2 的图像在该系统不适用，IF3 降为 C。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演、TOE 09 与 TOE 11 都指向“log 项是判别项”，但三者对象不同。"
+      },
+      "operators": [
+        "DIMR",
+        "CPL",
+        "FALS"
+      ],
+      "observables": [
+        "XI",
+        "NU"
+      ]
+    },
+    {
+      "id": "P09",
+      "title": "分形维数单独不能预测临界指数",
+      "interface": "IF3",
+      "grade": "D",
+      "object": "D_f 与 ν/β 的关系。",
+      "statement": "相同 D_f 可以有不同粘弹指数；D_f 不是 RG 的通行证。",
+      "source": [
+        {
+          "path": "CDSI/docs/rg_literature.md",
+          "line": "1-20",
+          "note": "Karakoulaki–Head 反例与弹性指数非普适。"
+        },
+        {
+          "path": "TOE-SYLVA/sylva_formalization/SylvaFormalization/SYLVA_FractalSpectralDimension.lean",
+          "line": "33",
+          "note": "分形谱维数模块是 True := trivial 空壳，不能佐证任何数值关系。"
+        }
+      ],
+      "literature_delta": "与 Head–MacKintosh–Levine 非普适性结果一致。",
+      "criterion": "匹配 D_f 但连通性/等静定性不同，指数不同。",
+      "computation": "构造同 D_f 两族结构；分别测 ν、β。",
+      "if_refuted": "若 D_f 单值决定指数，则升级为 B。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演同判 D 档。"
+      },
+      "operators": [
+        "ABS",
+        "FALS"
+      ],
+      "observables": [
+        "DF",
+        "NU"
+      ]
+    },
+    {
+      "id": "P10",
+      "title": "“边缘指数→对数振幅”可作方法范例，不可移植数值",
+      "interface": "IF3",
+      "grade": "C",
+      "object": "α=0 时热力学曲率的 1/ln(1/t) 修正。",
+      "statement": "论文 09 的 1/ln 振幅是边缘指数在曲率层面的表现，可作“log 修正如何进入观测量”的范例；索网的 log 修正对象不同，数值不可移植。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/09_相变的信息几何判据_曲率奇异性与标度律的统一.md",
+          "line": "12",
+          "note": "R = −(105/32A) t⁻²/ln(1/t)，α=0 边际指数在曲率层面的对数振幅。"
+        },
+        {
+          "path": "TOE-SYLVA/papers/数学基础强化_系列/09_相变的信息几何判据_曲率奇异性与标度律的统一.md",
+          "line": "35",
+          "note": "三种度规共享主导奇异性，对数振幅不因表示而变。"
+        }
+      ],
+      "literature_delta": "与 Ruppeiner/Fisher 文献一致；本条只取方法，不取数值。",
+      "criterion": "索网的 log 修正应出现在 ξ 或 G(T) 的拟合残差，而非热力学曲率。",
+      "computation": "对 G(T)、ξ(p) 做含 ln 项的拟合，与纯幂律比较。",
+      "if_refuted": "若索网 log 修正形式与边缘指数图像冲突，则范例失效。",
+      "comparison": {
+        "status": "部分重合",
+        "note": "独立推演未涉及信息几何，但同认 log 项必须显式建模。"
+      },
+      "operators": [
+        "ABS",
+        "EMR"
+      ],
+      "observables": [
+        "NU"
+      ]
+    },
+    {
+      "id": "P11",
+      "title": "黑洞熵对数修正不能类比索网",
+      "interface": "IF3",
+      "grade": "D",
+      "object": "S_BH = A/4G + (1/2)ln(A/ℓ_P²) 与索网 log 修正。",
+      "statement": "前者来自态计数/量子涨落，后者来自临界涨落与边缘算符；机制不同，系数不可搬。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/11_quantum_gravity.md",
+          "line": "647-649",
+          "note": "黑洞熵对数修正来自统计涨落。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/11_quantum_gravity.md",
+          "line": "1336-1353",
+          "note": "不同量子引力理论给不同系数，属可区分预言，但与索网无关。"
+        }
+      ],
+      "literature_delta": "与量子引力 log 修正文献一致；不主张索网有视界。",
+      "criterion": "若能在索网中定义视界类结构与态密度，才可类比。",
+      "computation": "当前不可定义，无可执行计算。",
+      "if_refuted": "若索网 log 项与 BH 系数同源，则可升级为 B。",
+      "comparison": {
+        "status": "分歧",
+        "note": "独立推演把 d_u=2 的 log 当作接口；TOE 11 的 log 是另一机制。分歧原因是同名不同物。"
+      },
+      "operators": [
+        "ABS",
+        "DUAL"
+      ],
+      "observables": [
+        "NU",
+        "TAU"
+      ]
+    },
+    {
+      "id": "P12",
+      "title": "接口主张必须带 claim tier 与证伪条件",
+      "interface": "NONE",
+      "grade": "A",
+      "object": "任何 TOE 接口主张的登记格式。",
+      "statement": "每条主张须标注 THEOREM/THEOREM*/CLAIM/CONJECTURE、证据锚点与证伪条件，否则不得进入接口讨论。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/proof_status.md",
+          "line": "18-21",
+          "note": "四级声明分层定义。"
+        },
+        {
+          "path": "TOE-SYLVA/README.md",
+          "line": "61",
+          "note": "编译不是语义验证。"
+        }
+      ],
+      "literature_delta": "属治理规范，不涉物理。",
+      "criterion": "缺任一项即判不合规。",
+      "computation": "生成器校验：六项字段齐全、接口与档位合法。",
+      "if_refuted": "若治理规范被证明阻碍有效研究，可修订；当前无此证据。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演同样要求 A/B/C/D 分档。"
+      },
+      "operators": [],
+      "observables": []
+    },
+    {
+      "id": "P13",
+      "title": "仓库体量与定理数不能作为接口成立证据",
+      "interface": "NONE",
+      "grade": "A",
+      "object": "接口评价指标。",
+      "statement": "文件数、定理数、零 sorry 均不构成证据；只有编译通过、独立复算与可复核锚点可计入。",
+      "source": [
+        {
+          "path": "sylva-compile-baseline/README.md",
+          "line": "23-34",
+          "note": "22,453 个 lean；8/8 编译失败；260 条 axiom；3,158 个空文件。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/REPO_CONSENSUS_COHERENCE_2026.md",
+          "line": "28",
+          "note": "批量 Proven 模块主要是模板/平凡证明，不计入核心进展。"
+        },
+        {
+          "path": "TOE-SYLVA/README.md",
+          "line": "64",
+          "note": "生成规模不是科研进展。"
+        }
+      ],
+      "literature_delta": "治理结论，不涉物理。",
+      "criterion": "任何以数量论证接口成立的段落判无效。",
+      "computation": "统计脚本可复算文件数、空文件数、axiom 数与编译结果。",
+      "if_refuted": "若数量与可验证性有稳定相关性，可修订。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演以可复算与可证伪为准。"
+      },
+      "operators": [],
+      "observables": []
+    },
+    {
+      "id": "P14",
+      "title": "三接口必须分开裁决，不得打包",
+      "interface": "NONE",
+      "grade": "B",
+      "object": "接口裁决本身。",
+      "statement": "IF1/IF2/IF3 的证据来源与成熟度不同，禁止用“TOE 接口已通”概括。",
+      "source": [
+        {
+          "path": "TOE-SYLVA/framework/MATH_PHYSICS_WORLDVIEW_2026.md",
+          "line": "22",
+          "note": "跨学科应采用接口联邦，不要求共享同一本体。"
+        },
+        {
+          "path": "TOE-SYLVA/framework/CNF_RESTRUCTURING_2026.md",
+          "line": "13",
+          "note": "CNF 是项目自定义术语。"
+        }
+      ],
+      "literature_delta": "方法论，不涉物理。",
+      "criterion": "任一接口升 A 不影响其他接口等级。",
+      "computation": "裁决表逐接口填写，禁止合并单元格。",
+      "if_refuted": "若三接口共享同一充分机制，可合并；当前无证据。",
+      "comparison": {
+        "status": "重合",
+        "note": "独立推演也是分接口表述。"
+      },
+      "operators": [],
+      "observables": []
+    }
+  ]
+}
