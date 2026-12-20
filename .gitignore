@@ -15,3 +15,12 @@ build/ dist/ *.log
 external/reservoirpy/
 external/legacy/
 external/cable-net-ai/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+
