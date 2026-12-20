@@ -25,7 +25,7 @@ TOE-SYLVA/
 │   ├── MATH_PHYSICS_WORLDVIEW_2026.md
 │   ├── CNF_RESTRUCTURING_2026.md
 │   └── paper/main.pdf            # 治理论文（JAR 投稿稿）
-├── papers/             (267 目录)
+├── papers/             (267 个条目)
 │   ├── 数学基础强化_系列/09_…    # 信息几何判据
 │   ├── 数学基础强化_系列/19_…    # 张量网络与全息纠缠
 │   ├── 张量网络方法与全息对偶/   # AI 辅助综述
@@ -33,7 +33,7 @@ TOE-SYLVA/
 │   ├── OPEN_PROBLEMS.md          # O1–O10
 │   ├── CORE_OPEN_PROBLEMS_AUDIT_2026-11-10.docx
 │   └── TOE-SYLVA_Master_Unified_Theory.md  # 17 篇合并稿
-├── sylva_formalization/SylvaFormalization/  # 22,050 个 lean
+├── sylva_formalization/SylvaFormalization/  # 22,453 个 lean（全仓）
 │   ├── SYLVA_TensorNetwork*.lean
 │   ├── SYLVA_HolographicQuantum1..420.lean
 │   ├── SYLVA_FractalSpectralDimension.lean
@@ -44,7 +44,7 @@ TOE-SYLVA/
 └── docs/                         # 7 个文件（含 4 行占位宣言）
 ```
 
-仓库共 26,228 个跟踪文件（`git ls-files | wc -l`）；`framework/` 298 个 md，`papers/` 267 个目录。体量本身不是结论，见 §5-E9。
+仓库共 26,228 个跟踪文件（`git ls-files | wc -l`）；`framework/` 298 个 md，`papers/` 267 个条目（目录与单篇合并稿混排）。体量本身不是结论，见 §5-E9。
 
 ---
 
