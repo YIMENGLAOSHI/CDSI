@@ -139,7 +139,7 @@ def main():
     B, N, bonds = build_lattice(L, "tri", use_mic=True)
     target = 2 * N - 2
     fs = np.linspace(0.60, 0.72, 25)
-    print(f"  {'f':.3f} {'P(rigid)':>10s}")
+    print(f"  {'f':>7s} {'P(rigid)':>10s}")
     for f in fs:
         cnt = 0
         for t in range(20):
@@ -147,7 +147,7 @@ def main():
             keep = rng.random(len(bonds)) < f
             if np.linalg.matrix_rank(B[keep]) >= target:
                 cnt += 1
-        print(f"  {f:.3f} {cnt/20:.10f}")
+        print(f"  {f:7.3f} {cnt/20:10.2f}")
     print("  预期：曲线在 p_c≈0.6602 处从 0 爬到 0.5 以上")
     print("  原 verify_fractal_net.py（缺 MIC）会全程为 0")
 
