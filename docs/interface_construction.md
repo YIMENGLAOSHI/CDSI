@@ -227,3 +227,5 @@ function COMPATIBLE(kappa):
 - 所有不变量均给出计算式或拟合式；没有只给名称的条目。
 - 所有“缺”均指出缺哪一字段、缺什么定义；没有用“待研究”替代。
 - 本文不改动 TOE-SYLVA 与 CDSI 的任何代码与数据，只重写接口描述。
+
+> 接口缺口的猜想与 AI/Lean 生态盘点见 [YIMENGLAOSHI/ai-lean-math](https://github.com/YIMENGLAOSHI/ai-lean-math)；本仓库不复制其内容。
