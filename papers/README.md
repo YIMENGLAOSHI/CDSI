@@ -1,5 +1,14 @@
 # CDSI 猜想论文合集（2026-12-20）
 
+## 两个版本
+
+| 版本 | 目录 | 读者设定 | 结构 |
+|---|---|---|---|
+| 技术版 | `papers/`（本目录） | 已熟悉本项目术语与形式化工具 | 对象定义 / 已有结果与卡点 / 猜想陈述 / 可证伪判据 / 需要补的量 / 被推翻意味着什么 / 限制 |
+| 导读版 | [`papers/physics/`](physics/README.md) | 物理学出身、未读过本项目、不知形式化证明为何物 | 物理图像 / 可测量与已有观测 / 中文猜想 / 数学表述 / 怎么检验 / 成立与否的意义 / 术语表 |
+
+两版是同一批猜想的两种写法，编号一一对应：G1–G6、A1–A7。技术版给判据与文献锚点，导读版给物理直觉与实验尺寸；**结论与阈值以技术版为准**，导读版是入口。
+
 13 篇猜想论文，分三批写成并合并入 `YIMENGLAOSHI/CDSI` 的 `main`。每篇固定七节，顺序不可换：
 
 1. 对象定义（数学对象给载体与结构）
@@ -42,6 +51,24 @@
 - `G*.md`、`A*.md`：正文，与仓库 `papers/` 同名文件一致。
 - `docx/*.docx`：由 `papers/build_docx.py` 生成，经 LibreOffice 逐页渲染核对七节齐全、无空白页。
 - `INDEX.md`：仓库内的索引表。
+
+## 导读版对照
+
+| 技术版 | 导读版 |
+|---|---|
+| [G1](G1_zero_mode_constraint_map.md) | [PG1 零模态](physics/PG1_zero_modes.md) |
+| [G2](G2_constraint_algebra.md) | [PG2 约束代数](physics/PG2_constraint_algebra.md) |
+| [G3](G3_coarse_graining_morphism.md) | [PG3 粗粒化](physics/PG3_coarse_graining.md) |
+| [G4](G4_spectral_dimension_functional.md) | [PG4 谱维数](physics/PG4_spectral_dimension.md) |
+| [G5](G5_log_coefficient_prediction.md) | [PG5 对数系数](physics/PG5_log_coefficient.md) |
+| [G6](G6_normalization_amplitude.md) | [PG6 归一化振幅](physics/PG6_amplitude.md) |
+| [A1](A1_41_theorems_compilability.md) | [PA1 可编译性](physics/PA1_compilability.md) |
+| [A2](A2_millennium_axiom_contamination.md) | [PA2 证明率](physics/PA2_proof_rate.md) |
+| [A3](A3_full_corpus_build_rate.md) | [PA3 构建率](physics/PA3_build_rate.md) |
+| [A4](A4_log_amplitude_metric_robustness.md) | [PA4 度规稳健性](physics/PA4_metric_robustness.md) |
+| [A5](A5_causal_cone_quasi_isometry.md) | [PA5 因果锥](physics/PA5_causal_cone.md) |
+| [A6](A6_interlayer_semigroup.md) | [PA6 半群性](physics/PA6_semigroup.md) |
+| [A7](A7_mincut_formalization.md) | [PA7 熵界](physics/PA7_mincut_entropy.md) |
 
 ## 使用限制
 
