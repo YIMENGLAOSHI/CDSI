@@ -1,3 +1,15 @@
+---
+title: "A5：CNF 与 MERA 因果锥的拟等距常数"
+author: "TOE-SYLVA"
+date: "2026-12-25"
+version: "v1.0"
+status: DRAFT
+keywords:
+  - "对象定义"
+  - "已有结果与卡点"
+  - "猜想陈述"
+  - "可证伪判据"
+---
 # A5：CNF 与 MERA 因果锥的拟等距常数
 
 **TOE 未完成项猜想 · v1.0**

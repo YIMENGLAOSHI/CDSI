@@ -1,3 +1,15 @@
+---
+title: "A6：层间压缩的半群性"
+author: "TOE-SYLVA"
+date: "2026-12-25"
+version: "v1.0"
+status: DRAFT
+keywords:
+  - "对象定义"
+  - "已有结果与卡点"
+  - "猜想陈述"
+  - "可证伪判据"
+---
 # A6：层间压缩的半群性
 
 **TOE 未完成项猜想 · v1.0**

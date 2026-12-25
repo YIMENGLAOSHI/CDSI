@@ -526,8 +526,7 @@ curl -s "https://api.crossref.org/works/10.1103/PhysRevE.68.011306" \
 
 # 按题名检索（示例）
 curl -s "https://api.crossref.org/works?query.bibliographic=Jamming%20at%20zero%20temperature%20and%20zero%20applied%20stress&rows=3" \
-  | jq '.message.items[] | {title, DOI, volume, page, issued}'
-```
+  | jq '.message.items[] | {title, DOI, volume, page, issued}'```
 
 核验日期 2026-12-20；出口 IP 对 OpenAlex/arXiv 有限流，Crossref 可用。
 

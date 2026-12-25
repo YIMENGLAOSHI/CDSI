@@ -1,3 +1,15 @@
+---
+title: "G5：对数系数 c_pred 的预测"
+author: "TOE-SYLVA"
+date: "2026-12-25"
+version: "v1.0"
+status: DRAFT
+keywords:
+  - "对象定义"
+  - "已有结果与卡点"
+  - "猜想陈述"
+  - "可证伪判据"
+---
 # G5：对数系数 c_pred 的预测
 
 **接口缺口猜想 · v1.0**
