@@ -1,5 +1,9 @@
 # CDSI — Constraint-Driven Self-Organizing Intelligence
 
+> [!NOTE]
+> **📌 仓库状态** · 🟢 活跃 · `Python` · 最近推送 2026-12-24 · 提交历史见 [commits](https://github.com/YIMENGLAOSHI/CDSI/commits/main) · **千界花园 · 研究线**
+> 🏠 [账户主页](https://github.com/YIMENGLAOSHI) ｜ 🗂 [全目录 garden-index](https://github.com/YIMENGLAOSHI/garden-index) ｜ 📜 [运营登记 garden-registry](https://github.com/YIMENGLAOSHI/garden-registry)
+
 > **Open Paradigm Engine（开放式自组织智能与科学范式生成引擎）** ｜ 通用约束驱动的自组织智能与范式生成系统
 
 完整定位、三层次、六种转换能力、十个算子定义见 [`docs/CHARTER.md`](docs/CHARTER.md)（原文一字不改）、[`docs/operators.md`](docs/operators.md)、[`docs/schemas.md`](docs/schemas.md)、[`docs/metrics.md`](docs/metrics.md)。
