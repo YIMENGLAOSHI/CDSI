@@ -7,10 +7,16 @@ name = "cdsi-lab"
 version = "0.1.0"
 description = "Constraint-Driven Self-Organizing Intelligence research sandbox"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24"]
+# scipy 是 cdsi/mechanics.py 的硬依赖（csr_matrix / spsolve / block_diag），此前漏声明，
+# 干净环境里 tests/ 三个模块在收集阶段就 ModuleNotFoundError。
+dependencies = ["numpy>=1.24", "scipy>=1.11"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# 只被 papers/build_docx.py 用到
+docs = ["python-docx>=1.1"]
+# 只被 scripts/mujoco_minimal_cable_net.py 用到
+sim = ["mujoco>=3.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
