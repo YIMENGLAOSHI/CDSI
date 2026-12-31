@@ -71,9 +71,19 @@ def internal_forces(net, nodes) -> np.ndarray:
 
 
 def material_stiffness(net, nodes) -> np.ndarray:
-    """K_m = Bᵀ W B（稠密），W = diag(EA/ℓ0)。"""
+    """K_m = Bᵀ W B（稠密），W_e = EA_e/ℓ0_e，**位移位形下仅受拉杆计入**。
+
+    独立推导依据：张力网络中松弛杆（T=0）的张力对位移导数为零，
+    故其对切线的贡献必须为零；静止位形 ℓ=ℓ₀ 处 tension-only 不可微，
+    按惯例取受拉侧单侧导数作参考线性化（全杆计入）。
+    「独立」指代码路径与上游零共享，不指物理不同。
+    """
     B = compatibility(net, nodes)
-    W = np.diag(net.EA / net.lengths0)
+    w = (net.EA / net.lengths0).astype(float)
+    if not np.array_equal(nodes, net.nodes):
+        T = tensions(net, nodes)
+        w = w * (T > 0.0)
+    W = np.diag(w)
     return B.T @ W @ B
 
 

@@ -1,8 +1,31 @@
 {
- "all_conforming": false,
+ "adjudicated_findings": [
+  {
+   "finding": "大位移 B 与参考实现不一致",
+   "id": "F1",
+   "resolution": "改为逐边 base=2*d*e 填充（与 compatibility_matrix 同模式）",
+   "root_cause": "_compatibility_matrix_at 的 COO 槽位与行分配错位，E≥2 时行列错乱、重复坐标在 toarray 时求和",
+   "status": "RESOLVED"
+  },
+  {
+   "finding": "tensions_and_forces 返回值与旧 docstring「正=向外拉」差一个全局符号",
+   "id": "F2",
+   "resolution": "更正 docstring；加 forces_equal_energy_gradient 回归锁；下游引用时注意 f 是内力、节点拉力为 −f",
+   "status": "RESOLVED_AS_DOCUMENTATION",
+   "verdict_reason": "‖∂U/∂u − 返回值‖∞ = 6.4e-11：返回值确为应变能梯度，即有限元内力/抗力向量；节点所受拉力是其相反数。代码正确，原表述描述的是 −f"
+  },
+  {
+   "finding": "解析 K_total 与内力雅可比（真切线）最大差 3.01",
+   "id": "F3",
+   "resolution": "位移位形下材料项按 T>0 门控；几何项改 (I−qqᵀ)。修复后 ‖K_total − ∂f/∂u‖∞ 由 3.01 → 3.1e-10，既有 37 项测试无一依赖旧错值",
+   "root_cause": "双重缺陷：① 材料项对松弛杆（T=0）仍累加 EA/ℓ₀（主因；黄金方格 22/42 根杆松弛）② 几何项用 (T/ℓ)qqᵀ 而非 (T/ℓ)(I−qqᵀ)（次因，0.034）",
+   "status": "RESOLVED"
+  }
+ ],
+ "all_conforming": true,
  "boundaries": [
   "周期边界 MIC 修正不在参考实现覆盖范围（黄金输入全部 periodic=False）",
-  "K_total 参考值为中心差分：tension-only 的 max(0,·) 折点处差分本身有 O(eps) 声明误差，容差据此放宽并逐例记录"
+  "静止位形 material_stiffness 保留『全杆线性化』约定：ℓ=ℓ₀ 处 tension-only 不可微，取受拉侧单侧导数为参考线性化；位移位形按 T>0 门控"
  ],
  "identity": {
   "reference": {
@@ -20,31 +43,7 @@
    "version": "0.1.0"
   }
  },
- "inconsistent_quantities": [
-  "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
-  "forces_contract_sign[方格 L=4, 位移位形]"
- ],
- "known_findings": [
-  {
-   "finding": "upstream material_stiffness(nodes≠rest) 曾与参考实现不一致",
-   "id": "F1",
-   "resolution": "改用与 compatibility_matrix 相同的逐边 base=2*d*e 填充；修复后大位移 B 与参考逐元素一致（max_abs=0）；既有 37 项测试无一依赖旧错值",
-   "root_cause": "_compatibility_matrix_at 旧实现的 COO 构造中，row = repeat(arange(E), 2d) 每边连续 2d 槽位，而 col/val 按 k 分块填充——槽位与行分配错位，E≥2 行列错乱、重复坐标在 toarray 时求和",
-   "status": "RESOLVED"
-  },
-  {
-   "finding": "tensions_and_forces 返回的节点力向量 = −(契约装配)，与其 docstring『正=向外拉』矛盾；张力 T 本身逐元素一致",
-   "id": "F2",
-   "impact": "solve_static 残差 R = f_ext − forces 的符号语义随之改变；除非调用方以相反符号传入 f_ext，平衡解的载荷方向取反；下游（papers 管线、TOE-CX 桥接）引用该函数时必须核对符号",
-   "status": "OPEN——需上游裁定是装配符号错误还是 docstring 表述错误"
-  },
-  {
-   "finding": "上游解析 K_total 与契约力函数的真实切线（中心差分实证）最大差 3.01（max-norm），差在几何刚度项；上游 K 与其自身力函数自洽（Ku−Km−Ks=2e-16）",
-   "id": "F3",
-   "impact": "强几何非线性工况下 Newton 收敛性与解的正确性需上游复核",
-   "status": "OPEN——上游 docstring 自称『简化实现』：几何刚度用 (T/ℓ)·qqᵀ 沿杆轴累加；标准桁架几何刚度为 (T/ℓ)(I−qqᵀ) 侧向软化项；且 F2 的符号约定使 Newton 切线符号存疑，线搜索/增量加载可能掩盖其影响"
-  }
- ],
+ "inconsistent_quantities": [],
  "plan_item": "plan1《全账号科研工程体系实施方案》§4.6 T3 / 第二阶段 T2",
  "quantities": [
   {
@@ -63,8 +62,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness"
    },
-   "max_abs": 2.299347170293e-17,
-   "max_rel": 6.734631938767e-18,
+   "max_abs": 2.299347e-17,
+   "max_rel": 6.734632e-18,
    "quantity": "K_m_rest[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -74,8 +73,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 4.440892098501e-16,
-   "max_rel": 1.280767964335e-16,
+   "max_abs": 2.220446e-16,
+   "max_rel": 8.231626e-17,
    "quantity": "K_m_displaced[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -83,13 +82,36 @@
   {
    "impl": {
     "impl": "upstream",
+    "module": "cdsi.mechanics.tensions_and_forces"
+   },
+   "max_abs": 6.354571e-11,
+   "max_rel": 1.157548e-09,
+   "quantity": "forces_equal_energy_gradient[方格 L=4]",
+   "tolerance_abs": 1e-08,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.tensions_and_forces"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "forces_equal_negative_of_node_pull[方格 L=4]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
     "module": "cdsi.mechanics.total_stiffness"
    },
-   "max_abs": 3.012577777964,
-   "max_rel": 0.8628881214784,
-   "quantity": "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
-   "tolerance_abs": 0.00174563637103,
-   "verdict": "INCONSISTENT"
+   "max_abs": 3.129077e-10,
+   "max_rel": 1.148229e-10,
+   "quantity": "analytic_tangent_equals_fd[方格 L=4]",
+   "scale_max_abs": 2.725133,
+   "tolerance_abs": 1e-06,
+   "verdict": "CONSISTENT"
   },
   {
    "impl": {
@@ -107,23 +129,11 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 4.440892098501e-16,
-   "max_rel": 1.511559146504e-16,
+   "max_abs": 2.220446e-16,
+   "max_rel": 1.027364e-16,
    "quantity": "K_m_displaced[三角 L=3]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
-  },
-  {
-   "impl": {
-    "impl": "upstream",
-    "module": "cdsi.mechanics.tensions_and_forces"
-   },
-   "max_abs": 0.1097936580252,
-   "max_rel": 2.0,
-   "note": "张力 T 逐元素一致（0.0）；差异为力向量全局符号——上游返回值 = −(契约装配)，与其 docstring『正=向外拉』矛盾",
-   "quantity": "forces_contract_sign[方格 L=4, 位移位形]",
-   "tolerance_abs": 1e-12,
-   "verdict": "INCONSISTENT"
   },
   {
    "impl": {
@@ -170,5 +180,5 @@
    "verdict": "CONSISTENT"
   }
  ],
- "report_version": "1.0.0"
+ "report_version": "1.1.0"
 }
