@@ -6,7 +6,8 @@
     两套身份各自完整声明（包/版本/模块/推导出处）；
   * 差异有报告 —— 每个数量给出 max_abs / max_rel / 容差 / 判定，
     判定词表：CONSISTENT / INCONSISTENT / NOT_EVALUABLE；
-  * 确定性 —— 报告不含墙钟与 commit 号，同一工作树两次生成逐字节相同。
+  * 确定性 —— 报告不含墙钟与 commit 号；浮点量化到 12 位有效数字后，
+    跨平台（不同 BLAS 构建）与同工作树两次生成均逐字节相同。
 
 用法：
     python tools/t2_consistency.py            # 生成（覆写）报告
@@ -35,6 +36,15 @@ REPORT_VERSION = "1.0.0"
 REPORT_PATH = ROOT / "results" / "t2_consistency_report.json"
 
 
+def _q(x: float) -> float:
+    """量化到 12 位有效数字。
+
+    跨平台 BLAS 在求逆/差分上存在 1-ulp 级差异（CI 实测 …945e-16 vs …947e-16），
+    「逐字节确定」必须建立在量化之后才成立——未量化的浮点只有单机确定性。
+    """
+    return float("%.12e" % x)
+
+
 def _diff(a, b) -> dict:
     a = np.asarray(a, float); b = np.asarray(b, float)
     d = np.abs(a - b)
@@ -47,8 +57,9 @@ def _verdict(diff: dict, tol_abs: float) -> str:
 
 
 def _row(impl, quantity, diff, tol_abs, extra=None):
-    row = {"impl": impl, "quantity": quantity, "tolerance_abs": tol_abs}
-    row.update(diff)
+    row = {"impl": impl, "quantity": quantity,
+           "tolerance_abs": _q(tol_abs)}
+    row.update({k: _q(v) for k, v in diff.items()})
     row["verdict"] = _verdict(diff, tol_abs)
     if extra:
         row.update(extra)

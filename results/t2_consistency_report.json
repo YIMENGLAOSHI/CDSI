@@ -63,8 +63,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness"
    },
-   "max_abs": 2.299347170293092e-17,
-   "max_rel": 6.734631938767474e-18,
+   "max_abs": 2.299347170293e-17,
+   "max_rel": 6.734631938767e-18,
    "quantity": "K_m_rest[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -74,8 +74,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 4.440892098500626e-16,
-   "max_rel": 1.280767964334713e-16,
+   "max_abs": 4.440892098501e-16,
+   "max_rel": 1.280767964335e-16,
    "quantity": "K_m_displaced[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -85,10 +85,10 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.total_stiffness"
    },
-   "max_abs": 3.0125777779641183,
-   "max_rel": 0.8628881214783755,
+   "max_abs": 3.012577777964,
+   "max_rel": 0.8628881214784,
    "quantity": "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
-   "tolerance_abs": 0.001745636371029599,
+   "tolerance_abs": 0.00174563637103,
    "verdict": "INCONSISTENT"
   },
   {
@@ -107,8 +107,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 4.440892098500626e-16,
-   "max_rel": 1.5115591465036947e-16,
+   "max_abs": 4.440892098501e-16,
+   "max_rel": 1.511559146504e-16,
    "quantity": "K_m_displaced[三角 L=3]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -118,7 +118,7 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.tensions_and_forces"
    },
-   "max_abs": 0.10979365802519603,
+   "max_abs": 0.1097936580252,
    "max_rel": 2.0,
    "note": "张力 T 逐元素一致（0.0）；差异为力向量全局符号——上游返回值 = −(契约装配)，与其 docstring『正=向外拉』矛盾",
    "quantity": "forces_contract_sign[方格 L=4, 位移位形]",
