@@ -6,8 +6,10 @@
     两套身份各自完整声明（包/版本/模块/推导出处）；
   * 差异有报告 —— 每个数量给出 max_abs / max_rel / 容差 / 判定，
     判定词表：CONSISTENT / INCONSISTENT / NOT_EVALUABLE；
-  * 确定性 —— 报告不含墙钟与 commit 号；浮点量化到 6 位有效数字后，
-    跨平台（不同 BLAS 构建）与同工作树两次生成均逐字节相同。
+  * 确定性 —— 报告不含墙钟与 commit 号。**同机同输入**两次生成逐字节相同；
+    **跨平台**只承诺语义一致（判定/数量集合/身份/发现状态），不承诺逐字节：
+    实测 Windows 与 ubuntu 的 numpy/BLAS 在量化到 6 位后仍有末位差异，
+    宣称跨平台逐字节相同是过度声称（`semantic_view()` 给出可比视图）。
 
 用法：
     python tools/t2_consistency.py            # 生成（覆写）报告
@@ -64,6 +66,28 @@ def _row(impl, quantity, diff, tol_abs, extra=None):
     if extra:
         row.update(extra)
     return row
+
+
+def semantic_view(report: dict) -> dict:
+    """跨平台可比的语义视图。
+
+    确定性分两层，各自都有测试锁定：
+      * 同机同输入：完整 JSON 逐字节相同（test_report_is_deterministic）
+      * 跨平台：判定、数量集合、身份、发现状态必须一致；
+        浮点末位不承诺逐字节相同——实测 Windows/ubuntu 的 BLAS 与 numpy
+        即便量化到 6 位仍会出现差异，宣称「跨平台逐字节相同」是过度声称。
+    """
+    return {
+        "report_version": report["report_version"],
+        "identity": report["identity"],
+        "quantities": {r["quantity"]: (r["verdict"], r["tolerance_abs"],
+                                       r["max_abs"] <= r["tolerance_abs"] * 100)
+                       for r in report["quantities"]},
+        "inconsistent_quantities": report["inconsistent_quantities"],
+        "all_conforming": report["all_conforming"],
+        "boundaries": report["boundaries"],
+        "findings": {f["id"]: f["status"] for f in report["adjudicated_findings"]},
+    }
 
 
 def build_report() -> dict:
@@ -225,10 +249,10 @@ def main(argv=None) -> int:
     receipt = build_report()
     line = json.dumps(receipt, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     if args.check:
-        old = REPORT_PATH.read_text(encoding="utf-8")
-        if old != line:
-            sys.exit("报告与磁盘不一致（上游实现或参考实现发生了变化）")
-        print("T2 报告与磁盘逐字节一致（%d 数量项）" % len(receipt["quantities"]))
+        old = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        if semantic_view(old) != semantic_view(receipt):
+            sys.exit("报告与磁盘语义不一致（判定/数量集合/身份/发现状态发生了变化）")
+        print("T2 报告与磁盘语义一致（%d 数量项，判定全同）" % len(receipt["quantities"]))
         return 0
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(line, encoding="utf-8", newline="\n")

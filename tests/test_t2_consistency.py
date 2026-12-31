@@ -119,12 +119,26 @@ def test_findings_all_adjudicated():
     assert st["F3"] == "RESOLVED"
 
 
-def test_report_is_deterministic():
+def test_report_is_deterministic_same_machine():
+    """同机同输入：逐字节确定（真实重复调用两次生成器）。"""
     a = json.dumps(build_report(), ensure_ascii=False, indent=1, sort_keys=True)
     b = json.dumps(build_report(), ensure_ascii=False, indent=1, sort_keys=True)
-    assert a == b
-    committed = REPORT_PATH.read_text(encoding="utf-8")
-    assert committed == a + "\n", "磁盘上的报告与现场重建不一致（生成器或实现变了）"
+    assert a == b, "生成器含墙钟或随机性，违背确定性声明"
+
+
+def test_committed_report_matches_live_semantics():
+    """跨平台只比语义：判定、数量集合、身份、发现状态必须一致。
+
+    刻意不逐字节比：实测 Windows/ubuntu 的 numpy/BLAS 末位差异连量化到
+    6 位都不能完全屏蔽，逐字节断言会在 CI 上假红——这是上一轮 CI 教出来的。
+    """
+    from tools.t2_consistency import semantic_view
+    committed = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    live = build_report()
+    assert semantic_view(committed) == semantic_view(live), \
+        "磁盘报告与现场重建在判定/身份/发现状态上不一致"
+    assert set(r["quantity"] for r in committed["quantities"]) == \
+        set(r["quantity"] for r in live["quantities"])
 
 
 def test_harness_bites_when_reference_is_broken(monkeypatch):
