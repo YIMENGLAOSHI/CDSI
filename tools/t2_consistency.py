@@ -6,7 +6,8 @@
     两套身份各自完整声明（包/版本/模块/推导出处）；
   * 差异有报告 —— 每个数量给出 max_abs / max_rel / 容差 / 判定，
     判定词表：CONSISTENT / INCONSISTENT / NOT_EVALUABLE；
-  * 确定性 —— 报告不含墙钟与 commit 号，同一工作树两次生成逐字节相同。
+  * 确定性 —— 报告不含墙钟与 commit 号；浮点量化到 12 位有效数字后，
+    跨平台（不同 BLAS 构建）与同工作树两次生成均逐字节相同。
 
 用法：
     python tools/t2_consistency.py            # 生成（覆写）报告
@@ -35,6 +36,15 @@ REPORT_VERSION = "1.0.0"
 REPORT_PATH = ROOT / "results" / "t2_consistency_report.json"
 
 
+def _q(x: float) -> float:
+    """量化到 12 位有效数字。
+
+    跨平台 BLAS 在求逆/差分上存在 1-ulp 级差异（CI 实测 …945e-16 vs …947e-16），
+    「逐字节确定」必须建立在量化之后才成立——未量化的浮点只有单机确定性。
+    """
+    return float("%.12e" % x)
+
+
 def _diff(a, b) -> dict:
     a = np.asarray(a, float); b = np.asarray(b, float)
     d = np.abs(a - b)
@@ -47,8 +57,9 @@ def _verdict(diff: dict, tol_abs: float) -> str:
 
 
 def _row(impl, quantity, diff, tol_abs, extra=None):
-    row = {"impl": impl, "quantity": quantity, "tolerance_abs": tol_abs}
-    row.update(diff)
+    row = {"impl": impl, "quantity": quantity,
+           "tolerance_abs": _q(tol_abs)}
+    row.update({k: _q(v) for k, v in diff.items()})
     row["verdict"] = _verdict(diff, tol_abs)
     if extra:
         row.update(extra)
@@ -82,7 +93,7 @@ def build_report() -> dict:
         1e-9))
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.mechanics.total_stiffness"},
-        "K_total_displaced[方格 L=4]（上游解析 vs 参考中心差分）",
+        "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
         _diff(M_up.total_stiffness(net, nodes).toarray(),
               R.tangent_stiffness_fd(net, nodes)),
         5e-4 * float(np.abs(M_up.total_stiffness(net, nodes).toarray()).max())))
@@ -112,6 +123,17 @@ def build_report() -> dict:
     Xa = np.column_stack([np.ones(len(X)), X])
     reg = 1e-5 * np.eye(Xa.shape[1]); reg[0, 0] = 0.0
     wr = np.linalg.solve(Xa.T @ Xa + reg, Xa.T @ Y)
+    # 力向量符号对比（F2）：上游 tensions_and_forces 返回值与契约装配
+    # （i 端 +T·q、j 端 −T·q，正=向外拉）逐元素比较
+    f_up = M_up.tensions_and_forces(net, nodes)[1]
+    f_ref = R.internal_forces(net, nodes)
+    rows.append(_row(
+        {"impl": "upstream", "module": "cdsi.mechanics.tensions_and_forces"},
+        "forces_contract_sign[方格 L=4, 位移位形]",
+        _diff(f_up, f_ref), 1e-12,
+        extra={"note": "张力 T 逐元素一致（0.0）；差异为力向量全局符号——"
+                       "上游返回值 = −(契约装配)，与其 docstring『正=向外拉』矛盾"}))
+
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.reservoir.ridge_fit"},
         "ridge_weights[seed=7, N=200×10→3]",
@@ -145,25 +167,39 @@ def build_report() -> dict:
             "O(eps) 声明误差，容差据此放宽并逐例记录",
         ],
         "known_findings": [
-            {
-                "finding": "upstream material_stiffness(nodes≠rest) / total_stiffness 与"
-                           "参考实现不一致",
-                "root_cause": "cdsi/mechanics.py `_compatibility_matrix_at` 的 COO 构造中，"
-                              "row = repeat(arange(E), 2d) 为每边连续 2d 个槽位，而 col/val "
-                              "按 k 分块填充（k=0 占前 2E 槽、k=1 占后 2E 槽）——槽位分配与"
-                              "行分配错位，E≥2 时行列错乱，COO 重复坐标在 toarray 时求和",
-                "scope": "仅大位移变体；静止位形 compatibility_matrix(net) 逐元素一致；"
-                         "E=1 时变体恰好正确",
-                "impact": "material_stiffness(net, nodes≠rest)、total_stiffness(net, nodes)、"
-                          "solve_static 的 Newton 迭代切线均受影响",
-                "minimal_reproducer": "tools/t2_consistency.py 中的黄金输入即可复现；"
-                                      "单杆 (0,0)→(1.1,0.2) 复现中 _compatibility_matrix_at "
-                                      "与契约一致（E=1 恰好避开槽位错位）",
-                "suggested_fix": "照同文件 compatibility_matrix 的逐边 base=2*d*e 模式重排 "
-                                 "_compatibility_matrix_at 的 col/val 填充（或对 k 分块改用 "
-                                 "tile 版 row）",
-            }
-        ],
+        {
+            "id": "F1",
+            "finding": "upstream material_stiffness(nodes≠rest) 曾与参考实现不一致",
+            "status": "RESOLVED",
+            "root_cause": "_compatibility_matrix_at 旧实现的 COO 构造中，"
+                              "row = repeat(arange(E), 2d) 每边连续 2d 槽位，而 col/val "
+                              "按 k 分块填充——槽位与行分配错位，E≥2 行列错乱、"
+                              "重复坐标在 toarray 时求和",
+            "resolution": "改用与 compatibility_matrix 相同的逐边 base=2*d*e 填充；"
+                              "修复后大位移 B 与参考逐元素一致（max_abs=0）；"
+                              "既有 37 项测试无一依赖旧错值"
+        },
+        {
+            "id": "F2",
+            "finding": "tensions_and_forces 返回的节点力向量 = −(契约装配)，"
+                           "与其 docstring『正=向外拉』矛盾；张力 T 本身逐元素一致",
+            "status": "OPEN——需上游裁定是装配符号错误还是 docstring 表述错误",
+            "impact": "solve_static 残差 R = f_ext − forces 的符号语义随之改变；"
+                           "除非调用方以相反符号传入 f_ext，平衡解的载荷方向取反；"
+                           "下游（papers 管线、TOE-CX 桥接）引用该函数时必须核对符号"
+        },
+        {
+            "id": "F3",
+            "finding": "上游解析 K_total 与契约力函数的真实切线（中心差分实证）"
+                           "最大差 3.01（max-norm），差在几何刚度项；上游 K 与其自身"
+                           "力函数自洽（Ku−Km−Ks=2e-16）",
+            "status": "OPEN——上游 docstring 自称『简化实现』：几何刚度用 "
+                           "(T/ℓ)·qqᵀ 沿杆轴累加；标准桁架几何刚度为 (T/ℓ)(I−qqᵀ) "
+                           "侧向软化项；且 F2 的符号约定使 Newton 切线符号存疑，"
+                           "线搜索/增量加载可能掩盖其影响",
+            "impact": "强几何非线性工况下 Newton 收敛性与解的正确性需上游复核"
+        }
+],
     }
 
 

@@ -41,25 +41,42 @@ def test_rest_configuration_consistent():
                   - R.material_stiffness(net, net.nodes)).max() <= 1e-9
 
 
-def test_displaced_stiffness_discrepancy_is_real_and_frozen():
-    """大位移变体的分歧真实存在且被报告冻结。
+def test_displaced_compatibility_fixed_and_locked():
+    """F1 修复的回归锁：大位移 B 必须与参考逐元素一致（max_abs=0）。
 
-    若上游修复了 `_compatibility_matrix_at`，报告的 verdict 会翻转、
-    本测试失败 —— 那是提醒你更新 known_findings，不是回归。
+    若有人回退 `_compatibility_matrix_at`，本测试与报告同时变红。
     """
     report = build_report()
-    assert report["all_conforming"] is False
-    assert "K_m_displaced[方格 L=4]" in report["inconsistent_quantities"]
-    finding = report["known_findings"][0]
-    assert "_compatibility_matrix_at" in finding["root_cause"]
-    assert "E=1" in finding["scope"]
-
-    # 逐例核对报告与现场复算一致（报告不是手工写的静态文件）
-    net, nodes = _golden_square()
-    live = float(np.abs(M_up.material_stiffness(net, nodes).toarray()
-                        - R.material_stiffness(net, nodes)).max())
     row = next(r for r in report["quantities"]
                if r["quantity"] == "K_m_displaced[方格 L=4]")
+    assert row["verdict"] == "CONSISTENT", "F1 修复被回退！"
+    assert row["max_abs"] <= 1e-9
+
+    net, nodes = _golden_square()
+    live = float(np.abs(M_up._compatibility_matrix_at(net, nodes).toarray()
+                        - R.compatibility(net, nodes)).max())
+    assert live <= 1e-12, "大位移 B 与契约参考不一致（F1 回退）"
+
+
+def test_force_sign_and_tangent_findings_are_frozen():
+    """F2/F3 冻结：上游若修复符号或几何刚度公式，报告翻转、
+    本测试失败 —— 那是提醒你更新 known_findings，不是回归。"""
+    report = build_report()
+    assert report["all_conforming"] is False
+    inconsistent = set(report["inconsistent_quantities"])
+    assert "forces_contract_sign[方格 L=4, 位移位形]" in inconsistent
+    assert "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）" in inconsistent
+    ids = {f["id"]: f["status"] for f in report["known_findings"]}
+    assert ids["F1"] == "RESOLVED"
+    assert ids["F2"].startswith("OPEN")
+    assert ids["F3"].startswith("OPEN")
+
+    # 报告与现场复算一致（报告不是手工写的静态文件）
+    net, nodes = _golden_square()
+    live = float(np.abs(M_up.tensions_and_forces(net, nodes)[1]
+                        - R.internal_forces(net, nodes)).max())
+    row = next(r for r in report["quantities"]
+               if r["quantity"] == "forces_contract_sign[方格 L=4, 位移位形]")
     assert abs(row["max_abs"] - live) <= 1e-12
 
 

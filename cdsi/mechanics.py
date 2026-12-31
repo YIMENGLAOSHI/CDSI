@@ -287,18 +287,31 @@ def material_stiffness(net: BarNet, nodes: np.ndarray | None = None) -> csr_matr
     return (B.T @ csr_matrix(np.diag(W)) @ B).tocsr()
 
 def _compatibility_matrix_at(net: BarNet, nodes: np.ndarray) -> csr_matrix:
+    """大位移变体：与 compatibility_matrix 相同的逐边 base 填充模式，
+    仅 q 在传入的 nodes 处重算。
+
+    历史缺陷（T3 一致性验证发现，已于本提交修复）：旧实现用
+    `row = repeat(arange(E), 2d)`（每边连续 2d 槽位）配 k 分块填充
+    （k=0 占前 2E 槽、k=1 占后 2E 槽），槽位分配与行分配错位——
+    E≥2 且节点偏离静止位形时 B 行列错乱、COO 重复坐标在 toarray
+    时求和（实测单元素 −2.39 > 单位向量模 1）。E=1 恰好不触发，
+    静止位形走的是 compatibility_matrix 的正确路径，因此旧缺陷
+    能在既有测试下存活。
+    """
     N, E, d = net.N, net.E, net.d
     q = unit_vectors(net, nodes=nodes)
-    row = np.repeat(np.arange(E), 2*d)
-    col = np.empty(2*d*E, dtype=int)
-    val = np.empty(2*d*E, dtype=float)
-    for k in range(d):
-        slice_start = 2*k*E
-        slice_end = 2*(k+1)*E
-        col[slice_start:slice_end] = np.concatenate([d*net.edges[:,0] + k,
-                                                     d*net.edges[:,1] + k])
-        val[slice_start:slice_end] = np.concatenate([-q[:,k],
-                                                     q[:,k]])
+    nz = 2 * d * E
+    row = np.repeat(np.arange(E), 2 * d)
+    col = np.empty(nz, dtype=int)
+    val = np.empty(nz, dtype=float)
+    edges = net.edges
+    for e in range(E):
+        base = 2 * d * e
+        i, j = edges[e]
+        col[base:base+d] = d*i + np.arange(d)
+        col[base+d:base+2*d] = d*j + np.arange(d)
+        val[base:base+d] = -q[e]
+        val[base+d:base+2*d] = +q[e]
     return csr_matrix((val, (row, col)), shape=(E, d*N))
 
 # ── 几何刚度 K_σ ───────────────────────────────────────────────────────────────
