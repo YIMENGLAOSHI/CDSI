@@ -21,18 +21,28 @@
   }
  },
  "inconsistent_quantities": [
-  "K_m_displaced[方格 L=4]",
-  "K_total_displaced[方格 L=4]（上游解析 vs 参考中心差分）",
-  "K_m_displaced[三角 L=3]"
+  "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
+  "forces_contract_sign[方格 L=4, 位移位形]"
  ],
  "known_findings": [
   {
-   "finding": "upstream material_stiffness(nodes≠rest) / total_stiffness 与参考实现不一致",
-   "impact": "material_stiffness(net, nodes≠rest)、total_stiffness(net, nodes)、solve_static 的 Newton 迭代切线均受影响",
-   "minimal_reproducer": "tools/t2_consistency.py 中的黄金输入即可复现；单杆 (0,0)→(1.1,0.2) 复现中 _compatibility_matrix_at 与契约一致（E=1 恰好避开槽位错位）",
-   "root_cause": "cdsi/mechanics.py `_compatibility_matrix_at` 的 COO 构造中，row = repeat(arange(E), 2d) 为每边连续 2d 个槽位，而 col/val 按 k 分块填充（k=0 占前 2E 槽、k=1 占后 2E 槽）——槽位分配与行分配错位，E≥2 时行列错乱，COO 重复坐标在 toarray 时求和",
-   "scope": "仅大位移变体；静止位形 compatibility_matrix(net) 逐元素一致；E=1 时变体恰好正确",
-   "suggested_fix": "照同文件 compatibility_matrix 的逐边 base=2*d*e 模式重排 _compatibility_matrix_at 的 col/val 填充（或对 k 分块改用 tile 版 row）"
+   "finding": "upstream material_stiffness(nodes≠rest) 曾与参考实现不一致",
+   "id": "F1",
+   "resolution": "改用与 compatibility_matrix 相同的逐边 base=2*d*e 填充；修复后大位移 B 与参考逐元素一致（max_abs=0）；既有 37 项测试无一依赖旧错值",
+   "root_cause": "_compatibility_matrix_at 旧实现的 COO 构造中，row = repeat(arange(E), 2d) 每边连续 2d 槽位，而 col/val 按 k 分块填充——槽位与行分配错位，E≥2 行列错乱、重复坐标在 toarray 时求和",
+   "status": "RESOLVED"
+  },
+  {
+   "finding": "tensions_and_forces 返回的节点力向量 = −(契约装配)，与其 docstring『正=向外拉』矛盾；张力 T 本身逐元素一致",
+   "id": "F2",
+   "impact": "solve_static 残差 R = f_ext − forces 的符号语义随之改变；除非调用方以相反符号传入 f_ext，平衡解的载荷方向取反；下游（papers 管线、TOE-CX 桥接）引用该函数时必须核对符号",
+   "status": "OPEN——需上游裁定是装配符号错误还是 docstring 表述错误"
+  },
+  {
+   "finding": "上游解析 K_total 与契约力函数的真实切线（中心差分实证）最大差 3.01（max-norm），差在几何刚度项；上游 K 与其自身力函数自洽（Ku−Km−Ks=2e-16）",
+   "id": "F3",
+   "impact": "强几何非线性工况下 Newton 收敛性与解的正确性需上游复核",
+   "status": "OPEN——上游 docstring 自称『简化实现』：几何刚度用 (T/ℓ)·qqᵀ 沿杆轴累加；标准桁架几何刚度为 (T/ℓ)(I−qqᵀ) 侧向软化项；且 F2 的符号约定使 Newton 切线符号存疑，线搜索/增量加载可能掩盖其影响"
   }
  ],
  "plan_item": "plan1《全账号科研工程体系实施方案》§4.6 T3 / 第二阶段 T2",
@@ -64,21 +74,21 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 5.77078398428629,
-   "max_rel": 0.6266599983789826,
+   "max_abs": 4.440892098500626e-16,
+   "max_rel": 1.280767964334713e-16,
    "quantity": "K_m_displaced[方格 L=4]",
    "tolerance_abs": 1e-09,
-   "verdict": "INCONSISTENT"
+   "verdict": "CONSISTENT"
   },
   {
    "impl": {
     "impl": "upstream",
     "module": "cdsi.mechanics.total_stiffness"
    },
-   "max_abs": 7.437811376505699,
-   "max_rel": 0.8065819585491951,
-   "quantity": "K_total_displaced[方格 L=4]（上游解析 vs 参考中心差分）",
-   "tolerance_abs": 0.004610697832793176,
+   "max_abs": 3.0125777779641183,
+   "max_rel": 0.8628881214783755,
+   "quantity": "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
+   "tolerance_abs": 0.001745636371029599,
    "verdict": "INCONSISTENT"
   },
   {
@@ -97,10 +107,22 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 3.0805545334160143,
-   "max_rel": 0.5954096021986407,
+   "max_abs": 4.440892098500626e-16,
+   "max_rel": 1.5115591465036947e-16,
    "quantity": "K_m_displaced[三角 L=3]",
    "tolerance_abs": 1e-09,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.tensions_and_forces"
+   },
+   "max_abs": 0.10979365802519603,
+   "max_rel": 2.0,
+   "note": "张力 T 逐元素一致（0.0）；差异为力向量全局符号——上游返回值 = −(契约装配)，与其 docstring『正=向外拉』矛盾",
+   "quantity": "forces_contract_sign[方格 L=4, 位移位形]",
+   "tolerance_abs": 1e-12,
    "verdict": "INCONSISTENT"
   },
   {
