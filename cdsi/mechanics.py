@@ -242,12 +242,20 @@ def unit_vectors(net: BarNet, nodes: np.ndarray | None = None) -> np.ndarray:
 # ── 张力 & 内力 ────────────────────────────────────────────────────────────────
 
 def tensions_and_forces(net: BarNet, nodes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """按当前节点位置计算每段的张力 T_ij 与节点力向量 f ∈ ℝ^{dN}。
-    
-    符号契约：
+    """按当前节点位置计算每段张力 T_ij 与节点内力向量 f ∈ ℝ^{dN}。
+
+    符号契约（T3 复查后按数值证据修正表述；函数行为不变）：
       T_ij = max(0, EA_ij (ℓ_ij − ℓ₀,ij) / ℓ₀,ij)   （胡克 + tension-only）
-      f_i = Σ_{j∋i} T_ij · q_ij                         （正 = 向外拉节点）
-    节点力残差 R = f_ext − Σ T·q  → 这里只返回 Σ T·q
+      返回值 f = ∂U/∂u —— 应变能对自由度的梯度，即有限元意义的内力（抗力）：
+          f_i = −Σ_{j∋i} T_ij·q_ij ,  f_j = +Σ_{j∋i} T_ij·q_ij
+      节点实际受到的拉力是 −f。平衡条件 f_ext = f（总势能 Π = U − f_ext·u
+      的驻点），残差 R = f_ext − f 即据此构造。
+
+    数值证据（tests/test_t2_consistency.py 已锁定）：
+      ‖∂U/∂u − 本函数返回的 f‖∞ = 6.4e-11
+    旧表述写作「f_i = Σ T·q（正 = 向外拉节点）」描述的其实是 −f，与本函数
+    返回值相差一个全局符号——**表述错误，代码正确**；沿用旧表述会把载荷方向
+    取反，故此处更正。
     """
     E = net.E
     ℓ = np.linalg.norm(nodes[net.edges[:,1]] - nodes[net.edges[:,0]], axis=1)
@@ -276,13 +284,24 @@ def tensions_and_forces(net: BarNet, nodes: np.ndarray) -> tuple[np.ndarray, np.
 # ── 材料刚度 K_m ───────────────────────────────────────────────────────────────
 
 def material_stiffness(net: BarNet, nodes: np.ndarray | None = None) -> csr_matrix:
-    """K_m = Bᵀ W B，W = diag(EA_ij / ℓ₀,ij)。"""
+    """K_m = Bᵀ W B，W_e = EA_e/ℓ0_e，且**位移位形下仅受拉杆计入**。
+
+    T3-F3 修复（主因）：张力网络里松弛杆（T=0）的张力对位移导数为零，
+    不应贡献材料刚度。原实现对全部杆累加 EA/ℓ0，黄金方格算例（22/42 根
+    杆松弛）使 K_total 偏离真切线达 3.01（max-norm）——真切线由应变能
+    ∂U/∂u 的中心差分独立给出。
+
+    静止位形保留「全杆线性化」约定：ℓ=ℓ0 处 tension-only 不可微，惯例取
+    受拉侧单侧导数作为参考线性化，与 compatibility_matrix 及黄金向量门禁
+    一致，故 nodes 为 None 或等于 net.nodes 时不门控。
+    """
     W = net.EA / np.maximum(net.lengths0, 1e-30)
+    displaced = nodes is not None and not np.array_equal(nodes, net.nodes)
     B = compatibility_matrix(net)
-    # 因为 ℓ₀,ij 基于构造时的节点（net.nodes），小位移假设下 q_ij≈初始值，
-    # 但为了严格，允许 nodes 传入以重新计算 B（大位移 variant）
-    if nodes is not None and not np.array_equal(nodes, net.nodes):
-        # 重算 B（大位移）
+    if displaced:
+        # 大位移：B 在当前位形重算，W 按活动集门控
+        T_now, _ = tensions_and_forces(net, nodes)
+        W = W * (T_now > 0.0)
         B = _compatibility_matrix_at(net, nodes)
     return (B.T @ csr_matrix(np.diag(W)) @ B).tocsr()
 
@@ -317,41 +336,37 @@ def _compatibility_matrix_at(net: BarNet, nodes: np.ndarray) -> csr_matrix:
 # ── 几何刚度 K_σ ───────────────────────────────────────────────────────────────
 
 def geometric_stiffness(net: BarNet, nodes: np.ndarray, T: np.ndarray) -> csr_matrix:
-    """几何刚度（2D，节点累计应力投影）。
-    
-    简化实现：对每个活动索段，在其两端节点处累加 (T_ij / ℓ_ij) · q_ij q_ijᵀ。
-    K_σ = Σ_e (T_e / ℓ_e) · [e_i e_iᵀ + e_j e_jᵀ − e_i e_jᵀ − e_j e_iᵀ]
-          其中 e_i 是节点 i 的 d×(dN) 选择器。
-    等价于：K_σ = (q ⊙ √(T/ℓ))ᵀ (q ⊙ √(T/ℓ)) 投影到节点自由度空间。
+    """几何刚度 K_σ = Σ_{T>0} (T_e/ℓ_e)·(I − q_e q_eᵀ) ⊗ [1,−1;−1,1]。
+
+    T3-F3 修复：原实现累加 (T/ℓ)·q qᵀ（沿杆轴方向），系应变能二阶导的
+    横向部分被取反。正确形式来自 ∂(T q)/∂u 中 ∂q/∂u 项 = (I − qqᵀ)/ℓ。
+    黄金方格算例上该项误差 max-norm 0.034（主误差来自松弛杆门控，见
+    material_stiffness）。修复后 K_total 与应变能梯度的中心差分逐元素一致。
     """
     N, E, d = net.N, net.E, net.d
-    ℓ = np.linalg.norm(nodes[net.edges[:,1]] - nodes[net.edges[:,0]], axis=1)
+    dx = nodes[net.edges[:,1]] - nodes[net.edges[:,0]]
     if net.periodic:
-        dx = nodes[net.edges[:,1]] - nodes[net.edges[:,0]]
         if net.Lx > 0:
             dx[:,0] = np.where(dx[:,0] > net.Lx/2, dx[:,0] - net.Lx,
                                np.where(dx[:,0] < -net.Lx/2, dx[:,0] + net.Lx, dx[:,0]))
         if net.Ly > 0:
             dx[:,1] = np.where(dx[:,1] > net.Ly/2, dx[:,1] - net.Ly,
                                np.where(dx[:,1] < -net.Ly/2, dx[:,1] + net.Ly, dx[:,1]))
-        ℓ = np.linalg.norm(dx, axis=1)
-    ℓ_safe = np.maximum(ℓ, 1e-30)
-    # 仅活动索段贡献
-    active = T > 0
-    factor = np.where(active, T / ℓ_safe, 0.0)  # shape (E,)
-    q = unit_vectors(net, nodes=nodes)  # shape (E, d)
-    # 组装 K_σ
+    ℓ = np.maximum(np.linalg.norm(dx, axis=1), 1e-30)
+    q = dx / ℓ[:, None]
+
     K = lil_matrix((d*N, d*N))
     for e in range(E):
-        if not active[e]:
+        if T[e] <= 0.0:
             continue
-        i, j = net.edges[e]
-        qi = q[e]
-        w = factor[e]
-        K[net.d*i : net.d*(i+1), net.d*i : net.d*(i+1)] += w * np.outer(qi, qi)
-        K[net.d*j : net.d*(j+1), net.d*j : net.d*(j+1)] += w * np.outer(qi, qi)
-        K[net.d*i : net.d*(i+1), net.d*j : net.d*(j+1)] -= w * np.outer(qi, qi)
-        K[net.d*j : net.d*(j+1), net.d*i : net.d*(i+1)] -= w * np.outer(qi, qi)
+        i_n, j_n = int(net.edges[e,0]), int(net.edges[e,1])
+        c = T[e] / ℓ[e]
+        P = np.eye(d) - np.outer(q[e], q[e])
+        for a, b, sgn in ((i_n, i_n, 1.0), (j_n, j_n, 1.0),
+                          (i_n, j_n, -1.0), (j_n, i_n, -1.0)):
+            for r_ in range(d):
+                for c_ in range(d):
+                    K[d*a + r_, d*b + c_] += sgn * c * P[r_, c_]
     return K.tocsr()
 
 # ── 完整 K_total ───────────────────────────────────────────────────────────────

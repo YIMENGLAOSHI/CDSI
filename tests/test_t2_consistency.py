@@ -1,10 +1,10 @@
 """T2/T3 一致性验证（plan1《全账号科研工程体系实施方案》§4.6）。
 
-三个不可妥协的性质：
-1. 参考实现与上游在**静止位形**一致（这是对照有效的底线）；
-2. 上游大位移变体的已知分歧被**逐字节冻结在报告里**（上游若修复，
-   报告随实现变化、本测试会提醒更新 known_findings——这是故意的）；
-3. harness 本身有牙：参考实现被替换成错的东西时报告必须翻转。
+四个不可妥协的性质：
+1. 参考实现与上游在**所有数量**上一致（F1/F2/F3 裁定并修复后）；
+2. F2 的性质被回归锁固定：内力必须等于应变能梯度 ∂U/∂u；
+3. F3 的性质被回归锁固定：解析切线必须等于内力雅可比（中心差分独立给出）；
+4. harness 有牙：参考实现被替换成错的东西时报告必须翻转。
 """
 
 from __future__ import annotations
@@ -32,73 +32,94 @@ def _golden_square():
     return net, nodes
 
 
-def test_rest_configuration_consistent():
-    """静止位形：B 与 K_m 必须一致 —— 参考实现有效性的底线。"""
-    net, _ = _golden_square()
-    assert np.abs(M_up.compatibility_matrix(net).toarray()
-                  - R.compatibility(net, net.nodes)).max() <= 1e-12
-    assert np.abs(M_up.material_stiffness(net).toarray()
-                  - R.material_stiffness(net, net.nodes)).max() <= 1e-9
+def _energy_gradient(net, nodes, eps=1e-7):
+    dof = net.d * net.N
+    g = np.zeros(dof)
+    flat = nodes.ravel().copy()
+    for k in range(dof):
+        fp = flat.copy(); fp[k] += eps
+        fm = flat.copy(); fm[k] -= eps
+        g[k] = (M_up.strain_energy(net, fp.reshape(nodes.shape))
+                - M_up.strain_energy(net, fm.reshape(nodes.shape))) / (2 * eps)
+    return g
 
 
-def test_displaced_compatibility_fixed_and_locked():
-    """F1 修复的回归锁：大位移 B 必须与参考逐元素一致（max_abs=0）。
+def test_all_quantities_consistent():
+    """F1/F2/F3 处置后，报告不得再有 INCONSISTENT。"""
+    report = build_report()
+    assert report["all_conforming"] is True, \
+        "出现不一致项（若为有意改动，请同步裁定记录）: %s" % report["inconsistent_quantities"]
+    assert report["inconsistent_quantities"] == []
 
-    若有人回退 `_compatibility_matrix_at`，本测试与报告同时变红。
+
+def test_f1_displaced_compatibility_locked():
+    net, nodes = _golden_square()
+    assert np.abs(M_up._compatibility_matrix_at(net, nodes).toarray()
+                  - R.compatibility(net, nodes)).max() <= 1e-12
+
+
+def test_f2_internal_force_is_energy_gradient():
+    """F2 回归锁：返回值必须是 ∂U/∂u（节点拉力为其相反数）。"""
+    net, nodes = _golden_square()
+    g = _energy_gradient(net, nodes)
+    f = M_up.tensions_and_forces(net, nodes)[1]
+    assert np.abs(g - f).max() <= 1e-8, "f 不再等于应变能梯度——符号约定被改动"
+    assert np.abs(g + R.internal_forces(net, nodes)).max() <= 1e-8, \
+        "参考装配不再是 −f"
+
+
+def test_f3_analytic_tangent_matches_fd():
+    """F3 回归锁：K_total 必须等于内力雅可比（中心差分独立给出）。
+
+    若有人把材料项恢复成全杆累加、或几何项改回 qqᵀ，本测试与报告同时变红。
     """
-    report = build_report()
-    row = next(r for r in report["quantities"]
-               if r["quantity"] == "K_m_displaced[方格 L=4]")
-    assert row["verdict"] == "CONSISTENT", "F1 修复被回退！"
-    assert row["max_abs"] <= 1e-9
-
     net, nodes = _golden_square()
-    live = float(np.abs(M_up._compatibility_matrix_at(net, nodes).toarray()
-                        - R.compatibility(net, nodes)).max())
-    assert live <= 1e-12, "大位移 B 与契约参考不一致（F1 回退）"
+    dof = net.d * net.N
+    K = np.zeros((dof, dof))
+    flat = nodes.ravel().copy()
+    eps = 1e-6
+    for k in range(dof):
+        fp = flat.copy(); fp[k] += eps
+        fm = flat.copy(); fm[k] -= eps
+        _, a = M_up.tensions_and_forces(net, fp.reshape(nodes.shape))
+        _, b = M_up.tensions_and_forces(net, fm.reshape(nodes.shape))
+        K[:, k] = (a - b) / (2 * eps)
+    Ku = M_up.total_stiffness(net, nodes).toarray()
+    assert np.abs(Ku - K).max() <= 1e-6, "解析切线偏离内力雅可比（F3 回退）"
 
 
-def test_force_sign_and_tangent_findings_are_frozen():
-    """F2/F3 冻结：上游若修复符号或几何刚度公式，报告翻转、
-    本测试失败 —— 那是提醒你更新 known_findings，不是回归。"""
-    report = build_report()
-    assert report["all_conforming"] is False
-    inconsistent = set(report["inconsistent_quantities"])
-    assert "forces_contract_sign[方格 L=4, 位移位形]" in inconsistent
-    assert "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）" in inconsistent
-    ids = {f["id"]: f["status"] for f in report["known_findings"]}
-    assert ids["F1"] == "RESOLVED"
-    assert ids["F2"].startswith("OPEN")
-    assert ids["F3"].startswith("OPEN")
-
-    # 报告与现场复算一致（报告不是手工写的静态文件）
-    net, nodes = _golden_square()
-    live = float(np.abs(M_up.tensions_and_forces(net, nodes)[1]
-                        - R.internal_forces(net, nodes)).max())
-    row = next(r for r in report["quantities"]
-               if r["quantity"] == "forces_contract_sign[方格 L=4, 位移位形]")
-    assert abs(row["max_abs"] - live) <= 1e-12
-
-
-def test_ridge_and_geometry_consistent():
-    report = build_report()
-    ok = {r["quantity"]: r["verdict"] for r in report["quantities"]}
-    assert ok["ridge_weights[seed=7, N=200×10→3]"] == "CONSISTENT"
-    assert ok["sim_dim[k=3, r=0.46]"] == "CONSISTENT"
+def test_slack_bars_carry_no_material_stiffness():
+    """F3 ①的物理含义：单根受压杆不得贡献材料刚度。"""
+    net = M_up.BarNet(nodes=np.array([[0.0, 0.0], [1.0, 0.0]]),
+                      edges=np.array([[0, 1]]),
+                      lengths0=np.array([1.0]), EA=np.array([100.0]),
+                      tension_only=True, periodic=False)
+    compressed = np.array([[0.0, 0.0], [0.9, 0.0]])   # ℓ<ℓ0 → T=0
+    assert M_up.tensions_and_forces(net, compressed)[0][0] == 0.0
+    assert np.abs(M_up.material_stiffness(net, compressed).toarray()).max() <= 1e-14
+    taut = np.array([[0.0, 0.0], [1.1, 0.0]])
+    assert np.abs(M_up.material_stiffness(net, taut).toarray()).max() > 1.0
 
 
 def test_model_identity_separated():
-    """模型身份分离：报告里两套实现的身份必须各自完整、互不混写。"""
     report = build_report()
     up, ref = report["identity"]["upstream"], report["identity"]["reference"]
     assert up["package"] == "cdsi-lab" and up["version"]
     assert ref["module"] == "cdsi.reference" and ref["derivation"]
     for r in report["quantities"]:
-        assert r["impl"]["impl"] in ("upstream",)
+        assert r["impl"]["impl"] == "upstream"
         assert r["impl"]["module"].startswith("cdsi.")
 
 
-def test_report_is_deterministic(tmp_path):
+def test_findings_all_adjudicated():
+    report = build_report()
+    st = {f["id"]: f["status"] for f in report["adjudicated_findings"]}
+    assert st["F1"] == "RESOLVED"
+    assert st["F2"] == "RESOLVED_AS_DOCUMENTATION"
+    assert st["F3"] == "RESOLVED"
+
+
+def test_report_is_deterministic():
     a = json.dumps(build_report(), ensure_ascii=False, indent=1, sort_keys=True)
     b = json.dumps(build_report(), ensure_ascii=False, indent=1, sort_keys=True)
     assert a == b
@@ -106,8 +127,7 @@ def test_report_is_deterministic(tmp_path):
     assert committed == a + "\n", "磁盘上的报告与现场重建不一致（生成器或实现变了）"
 
 
-def test_harness_bites_when_reference_is_broken(tmp_path, monkeypatch):
-    """负向注入：把参考实现的 compatibility 换成错的 → 报告必须翻转。"""
+def test_harness_bites_when_reference_is_broken(monkeypatch):
     orig = reference.compatibility
 
     def broken(net, nodes):

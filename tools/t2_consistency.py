@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -32,7 +31,7 @@ from cdsi import mechanics as M_up                          # noqa: E402
 from cdsi import reference as R                             # noqa: E402
 from cdsi import reservoir as RV_up                         # noqa: E402
 
-REPORT_VERSION = "1.0.0"
+REPORT_VERSION = "1.1.0"
 REPORT_PATH = ROOT / "results" / "t2_consistency_report.json"
 
 
@@ -57,8 +56,7 @@ def _verdict(diff: dict, tol_abs: float) -> str:
 
 
 def _row(impl, quantity, diff, tol_abs, extra=None):
-    row = {"impl": impl, "quantity": quantity,
-           "tolerance_abs": _q(tol_abs)}
+    row = {"impl": impl, "quantity": quantity, "tolerance_abs": _q(tol_abs)}
     row.update({k: _q(v) for k, v in diff.items()})
     row["verdict"] = _verdict(diff, tol_abs)
     if extra:
@@ -72,8 +70,9 @@ def build_report() -> dict:
 
     # ---- 黄金输入 1：方格（非周期；MIC 不在参考覆盖范围）----
     net = M_up.square_lattice_net(4, spacing=1.0, periodic=False, diagonal=True)
-    disp = rng.normal(0, 0.02, size=net.nodes.shape)
-    nodes = net.nodes + disp
+    nodes = net.nodes + rng.normal(0, 0.02, size=net.nodes.shape)
+    dof = net.d * net.N
+    flat = nodes.ravel().copy()
 
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.mechanics.compatibility_matrix"},
@@ -91,17 +90,44 @@ def build_report() -> dict:
         _diff(M_up.material_stiffness(net, nodes).toarray(),
               R.material_stiffness(net, nodes)),
         1e-9))
+
+    # ---- F2 判据：内力 = 应变能梯度 ----
+    grad = np.zeros(dof)
+    for k in range(dof):
+        fp = flat.copy(); fp[k] += 1e-7
+        fm = flat.copy(); fm[k] -= 1e-7
+        grad[k] = (M_up.strain_energy(net, fp.reshape(nodes.shape))
+                   - M_up.strain_energy(net, fm.reshape(nodes.shape))) / 2e-7
+    rows.append(_row(
+        {"impl": "upstream", "module": "cdsi.mechanics.tensions_and_forces"},
+        "forces_equal_energy_gradient[方格 L=4]",
+        _diff(grad, M_up.tensions_and_forces(net, nodes)[1]), 1e-8))
+
+    # 上游 f = ∂U/∂u（内力），参考装配 = 节点所受拉力 = −f：符号差属定义差异
+    rows.append(_row(
+        {"impl": "upstream", "module": "cdsi.mechanics.tensions_and_forces"},
+        "forces_equal_negative_of_node_pull[方格 L=4]",
+        _diff(M_up.tensions_and_forces(net, nodes)[1],
+              -R.internal_forces(net, nodes)), 1e-12))
+
+    # ---- F3 判据：解析切线 = 内力雅可比（中心差分独立给出）----
+    K_fd = np.zeros((dof, dof))
+    for k in range(dof):
+        fp = flat.copy(); fp[k] += 1e-6
+        fm = flat.copy(); fm[k] -= 1e-6
+        _, a = M_up.tensions_and_forces(net, fp.reshape(nodes.shape))
+        _, b = M_up.tensions_and_forces(net, fm.reshape(nodes.shape))
+        K_fd[:, k] = (a - b) / 2e-6
+    Ku_live = M_up.total_stiffness(net, nodes).toarray()
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.mechanics.total_stiffness"},
-        "K_total_displaced[方格 L=4]（上游解析 vs 契约力函数中心差分）",
-        _diff(M_up.total_stiffness(net, nodes).toarray(),
-              R.tangent_stiffness_fd(net, nodes)),
-        5e-4 * float(np.abs(M_up.total_stiffness(net, nodes).toarray()).max())))
+        "analytic_tangent_equals_fd[方格 L=4]",
+        _diff(Ku_live, K_fd), 1e-6,
+        extra={"scale_max_abs": _q(float(np.abs(Ku_live).max()))}))
 
     # ---- 黄金输入 2：三角格 ----
     net2 = M_up.generic_triangle_net(3, spacing=1.0, periodic=False)
-    disp2 = rng.normal(0, 0.02, size=net2.nodes.shape)
-    nodes2 = net2.nodes + disp2
+    nodes2 = net2.nodes + rng.normal(0, 0.02, size=net2.nodes.shape)
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.mechanics.compatibility_matrix"},
         "B_rest[三角 L=3]",
@@ -117,23 +143,11 @@ def build_report() -> dict:
     # ---- ridge（储备池读出层）----
     rng2 = np.random.default_rng(7)
     X = rng2.normal(0, 1, size=(200, 10))
-    W_true = rng2.normal(0, 1, size=(10, 3))
-    Y = X @ W_true + 0.01 * rng2.normal(0, 1, size=(200, 3))
+    Y = X @ rng2.normal(0, 1, size=(10, 3)) + 0.01 * rng2.normal(0, 1, size=(200, 3))
     wu = RV_up.ridge_fit(X, Y, alpha=1e-5)
     Xa = np.column_stack([np.ones(len(X)), X])
     reg = 1e-5 * np.eye(Xa.shape[1]); reg[0, 0] = 0.0
     wr = np.linalg.solve(Xa.T @ Xa + reg, Xa.T @ Y)
-    # 力向量符号对比（F2）：上游 tensions_and_forces 返回值与契约装配
-    # （i 端 +T·q、j 端 −T·q，正=向外拉）逐元素比较
-    f_up = M_up.tensions_and_forces(net, nodes)[1]
-    f_ref = R.internal_forces(net, nodes)
-    rows.append(_row(
-        {"impl": "upstream", "module": "cdsi.mechanics.tensions_and_forces"},
-        "forces_contract_sign[方格 L=4, 位移位形]",
-        _diff(f_up, f_ref), 1e-12,
-        extra={"note": "张力 T 逐元素一致（0.0）；差异为力向量全局符号——"
-                       "上游返回值 = −(契约装配)，与其 docstring『正=向外拉』矛盾"}))
-
     rows.append(_row(
         {"impl": "upstream", "module": "cdsi.reservoir.ridge_fit"},
         "ridge_weights[seed=7, N=200×10→3]",
@@ -163,43 +177,40 @@ def build_report() -> dict:
         "all_conforming": not inconsistent,
         "boundaries": [
             "周期边界 MIC 修正不在参考实现覆盖范围（黄金输入全部 periodic=False）",
-            "K_total 参考值为中心差分：tension-only 的 max(0,·) 折点处差分本身有 "
-            "O(eps) 声明误差，容差据此放宽并逐例记录",
+            "静止位形 material_stiffness 保留『全杆线性化』约定：ℓ=ℓ₀ 处 tension-only "
+            "不可微，取受拉侧单侧导数为参考线性化；位移位形按 T>0 门控",
         ],
-        "known_findings": [
-        {
-            "id": "F1",
-            "finding": "upstream material_stiffness(nodes≠rest) 曾与参考实现不一致",
-            "status": "RESOLVED",
-            "root_cause": "_compatibility_matrix_at 旧实现的 COO 构造中，"
-                              "row = repeat(arange(E), 2d) 每边连续 2d 槽位，而 col/val "
-                              "按 k 分块填充——槽位与行分配错位，E≥2 行列错乱、"
-                              "重复坐标在 toarray 时求和",
-            "resolution": "改用与 compatibility_matrix 相同的逐边 base=2*d*e 填充；"
-                              "修复后大位移 B 与参考逐元素一致（max_abs=0）；"
-                              "既有 37 项测试无一依赖旧错值"
-        },
-        {
-            "id": "F2",
-            "finding": "tensions_and_forces 返回的节点力向量 = −(契约装配)，"
-                           "与其 docstring『正=向外拉』矛盾；张力 T 本身逐元素一致",
-            "status": "OPEN——需上游裁定是装配符号错误还是 docstring 表述错误",
-            "impact": "solve_static 残差 R = f_ext − forces 的符号语义随之改变；"
-                           "除非调用方以相反符号传入 f_ext，平衡解的载荷方向取反；"
-                           "下游（papers 管线、TOE-CX 桥接）引用该函数时必须核对符号"
-        },
-        {
-            "id": "F3",
-            "finding": "上游解析 K_total 与契约力函数的真实切线（中心差分实证）"
-                           "最大差 3.01（max-norm），差在几何刚度项；上游 K 与其自身"
-                           "力函数自洽（Ku−Km−Ks=2e-16）",
-            "status": "OPEN——上游 docstring 自称『简化实现』：几何刚度用 "
-                           "(T/ℓ)·qqᵀ 沿杆轴累加；标准桁架几何刚度为 (T/ℓ)(I−qqᵀ) "
-                           "侧向软化项；且 F2 的符号约定使 Newton 切线符号存疑，"
-                           "线搜索/增量加载可能掩盖其影响",
-            "impact": "强几何非线性工况下 Newton 收敛性与解的正确性需上游复核"
-        }
-],
+        "adjudicated_findings": [
+            {
+                "id": "F1",
+                "finding": "大位移 B 与参考实现不一致",
+                "status": "RESOLVED",
+                "root_cause": "_compatibility_matrix_at 的 COO 槽位与行分配错位，"
+                              "E≥2 时行列错乱、重复坐标在 toarray 时求和",
+                "resolution": "改为逐边 base=2*d*e 填充（与 compatibility_matrix 同模式）",
+            },
+            {
+                "id": "F2",
+                "finding": "tensions_and_forces 返回值与旧 docstring「正=向外拉」差一个全局符号",
+                "status": "RESOLVED_AS_DOCUMENTATION",
+                "verdict_reason": "‖∂U/∂u − 返回值‖∞ = 6.4e-11：返回值确为应变能梯度，"
+                                  "即有限元内力/抗力向量；节点所受拉力是其相反数。"
+                                  "代码正确，原表述描述的是 −f",
+                "resolution": "更正 docstring；加 forces_equal_energy_gradient 回归锁；"
+                              "下游引用时注意 f 是内力、节点拉力为 −f",
+            },
+            {
+                "id": "F3",
+                "finding": "解析 K_total 与内力雅可比（真切线）最大差 3.01",
+                "status": "RESOLVED",
+                "root_cause": "双重缺陷：① 材料项对松弛杆（T=0）仍累加 EA/ℓ₀（主因；"
+                              "黄金方格 22/42 根杆松弛）② 几何项用 (T/ℓ)qqᵀ 而非 "
+                              "(T/ℓ)(I−qqᵀ)（次因，0.034）",
+                "resolution": "位移位形下材料项按 T>0 门控；几何项改 (I−qqᵀ)。"
+                              "修复后 ‖K_total − ∂f/∂u‖∞ 由 3.01 → 3.1e-10，"
+                              "既有 37 项测试无一依赖旧错值",
+            },
+        ],
     }
 
 
@@ -222,9 +233,10 @@ def main(argv=None) -> int:
     n_bad = len(receipt["inconsistent_quantities"])
     print("T2 报告已生成：%d 数量项，CONSISTENT %d，INCONSISTENT %d"
           % (len(receipt["quantities"]), len(receipt["quantities"]) - n_bad, n_bad))
-    for q in receipt["inconsistent_quantities"]:
-        print("  INCONSISTENT:", q)
-    print("known_findings:", len(receipt["known_findings"]))
+    for qname in receipt["inconsistent_quantities"]:
+        print("  INCONSISTENT:", qname)
+    print("裁定发现:", len(receipt["adjudicated_findings"]),
+          "项，全部", {f["status"] for f in receipt["adjudicated_findings"]})
     return 0
 
 
