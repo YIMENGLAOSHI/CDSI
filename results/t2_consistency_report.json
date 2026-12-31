@@ -1,0 +1,152 @@
+{
+ "all_conforming": false,
+ "boundaries": [
+  "周期边界 MIC 修正不在参考实现覆盖范围（黄金输入全部 periodic=False）",
+  "K_total 参考值为中心差分：tension-only 的 max(0,·) 折点处差分本身有 O(eps) 声明误差，容差据此放宽并逐例记录"
+ ],
+ "identity": {
+  "reference": {
+   "derivation": "docs/M1_SYMBOL_CONTRACT.md 逐条重写，逐边循环+稠密，与上游实现零代码共享",
+   "module": "cdsi.reference",
+   "version": "1.0.0"
+  },
+  "upstream": {
+   "modules": [
+    "cdsi.mechanics",
+    "cdsi.reservoir",
+    "cdsi.geometry"
+   ],
+   "package": "cdsi-lab",
+   "version": "0.1.0"
+  }
+ },
+ "inconsistent_quantities": [
+  "K_m_displaced[方格 L=4]",
+  "K_total_displaced[方格 L=4]（上游解析 vs 参考中心差分）",
+  "K_m_displaced[三角 L=3]"
+ ],
+ "known_findings": [
+  {
+   "finding": "upstream material_stiffness(nodes≠rest) / total_stiffness 与参考实现不一致",
+   "impact": "material_stiffness(net, nodes≠rest)、total_stiffness(net, nodes)、solve_static 的 Newton 迭代切线均受影响",
+   "minimal_reproducer": "tools/t2_consistency.py 中的黄金输入即可复现；单杆 (0,0)→(1.1,0.2) 复现中 _compatibility_matrix_at 与契约一致（E=1 恰好避开槽位错位）",
+   "root_cause": "cdsi/mechanics.py `_compatibility_matrix_at` 的 COO 构造中，row = repeat(arange(E), 2d) 为每边连续 2d 个槽位，而 col/val 按 k 分块填充（k=0 占前 2E 槽、k=1 占后 2E 槽）——槽位分配与行分配错位，E≥2 时行列错乱，COO 重复坐标在 toarray 时求和",
+   "scope": "仅大位移变体；静止位形 compatibility_matrix(net) 逐元素一致；E=1 时变体恰好正确",
+   "suggested_fix": "照同文件 compatibility_matrix 的逐边 base=2*d*e 模式重排 _compatibility_matrix_at 的 col/val 填充（或对 k 分块改用 tile 版 row）"
+  }
+ ],
+ "plan_item": "plan1《全账号科研工程体系实施方案》§4.6 T3 / 第二阶段 T2",
+ "quantities": [
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.compatibility_matrix"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "B_rest[方格 L=4]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.material_stiffness"
+   },
+   "max_abs": 2.299347170293092e-17,
+   "max_rel": 6.734631938767474e-18,
+   "quantity": "K_m_rest[方格 L=4]",
+   "tolerance_abs": 1e-09,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
+   },
+   "max_abs": 5.77078398428629,
+   "max_rel": 0.6266599983789826,
+   "quantity": "K_m_displaced[方格 L=4]",
+   "tolerance_abs": 1e-09,
+   "verdict": "INCONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.total_stiffness"
+   },
+   "max_abs": 7.437811376505699,
+   "max_rel": 0.8065819585491951,
+   "quantity": "K_total_displaced[方格 L=4]（上游解析 vs 参考中心差分）",
+   "tolerance_abs": 0.004610697832793176,
+   "verdict": "INCONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.compatibility_matrix"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "B_rest[三角 L=3]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
+   },
+   "max_abs": 3.0805545334160143,
+   "max_rel": 0.5954096021986407,
+   "quantity": "K_m_displaced[三角 L=3]",
+   "tolerance_abs": 1e-09,
+   "verdict": "INCONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.reservoir.ridge_fit"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "ridge_weights[seed=7, N=200×10→3]",
+   "tolerance_abs": 1e-10,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.geometry.similarity_dimension"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "sim_dim[k=3, r=0.46]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.geometry.similarity_dimension"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "sim_dim[k=4, r=0.40]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  },
+  {
+   "impl": {
+    "impl": "upstream",
+    "module": "cdsi.geometry.similarity_dimension"
+   },
+   "max_abs": 0.0,
+   "max_rel": 0.0,
+   "quantity": "sim_dim[k=5, r=0.35]",
+   "tolerance_abs": 1e-12,
+   "verdict": "CONSISTENT"
+  }
+ ],
+ "report_version": "1.0.0"
+}
