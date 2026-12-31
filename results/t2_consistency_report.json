@@ -62,8 +62,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness"
    },
-   "max_abs": 2.299347170293e-17,
-   "max_rel": 6.734631938767e-18,
+   "max_abs": 2.299347e-17,
+   "max_rel": 6.734632e-18,
    "quantity": "K_m_rest[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -73,8 +73,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 2.22044604925e-16,
-   "max_rel": 8.231625939404e-17,
+   "max_abs": 2.220446e-16,
+   "max_rel": 8.231626e-17,
    "quantity": "K_m_displaced[方格 L=4]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
@@ -84,8 +84,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.tensions_and_forces"
    },
-   "max_abs": 6.354571036038e-11,
-   "max_rel": 1.157547921785e-09,
+   "max_abs": 6.354571e-11,
+   "max_rel": 1.157548e-09,
    "quantity": "forces_equal_energy_gradient[方格 L=4]",
    "tolerance_abs": 1e-08,
    "verdict": "CONSISTENT"
@@ -106,10 +106,10 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.total_stiffness"
    },
-   "max_abs": 3.12907699751e-10,
-   "max_rel": 1.14822894789e-10,
+   "max_abs": 3.129077e-10,
+   "max_rel": 1.148229e-10,
    "quantity": "analytic_tangent_equals_fd[方格 L=4]",
-   "scale_max_abs": 2.725133348416,
+   "scale_max_abs": 2.725133,
    "tolerance_abs": 1e-06,
    "verdict": "CONSISTENT"
   },
@@ -129,8 +129,8 @@
     "impl": "upstream",
     "module": "cdsi.mechanics.material_stiffness(nodes≠rest)"
    },
-   "max_abs": 2.22044604925e-16,
-   "max_rel": 1.027364429715e-16,
+   "max_abs": 2.220446e-16,
+   "max_rel": 1.027364e-16,
    "quantity": "K_m_displaced[三角 L=3]",
    "tolerance_abs": 1e-09,
    "verdict": "CONSISTENT"
